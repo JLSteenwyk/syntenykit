@@ -11,7 +11,37 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "tests" / "fixtures"
 
 
+def overviews() -> None:
+    """Synthetic rearrangements across ten sequence pairs, with unequal block sizes."""
+    bed = []
+    lines = []
+    for prefix in "AB":
+        for i in range(10):
+            seq = f"{prefix}{i + 1}"
+            for j in range(240):
+                bed.append(f"{seq} {100 * j} {100 * j + 80} {seq}.{j}")
+    for i, partner in enumerate([2, 0, 4, 1, 7, 3, 8, 5, 9, 6]):
+        for k, (start, n, shift) in enumerate(
+            [(0, 126 - i * 5, 0), (130, 60, 3), (200, 23, 7)]
+        ):
+            block = 3 * i + k
+            a, b = f"A{i + 1}", f"B{(partner + shift) % 10 + 1}"
+            reverse = (i + 2 * k) % 4 == 1
+            orientation = "minus" if reverse else "plus"
+            lines.append(
+                f"## Alignment {block}: score=1 e_value=0 N={n} {a}&{b} {orientation}"
+            )
+            for j in range(n):
+                pos = n - 1 - j if reverse else j
+                lines.append(f"{block}-{j}: {a}.{start + j} {b}.{start + pos} 0")
+    index = sk.read_bed(bed)
+    for kind in ("map", "matrix"):
+        with (HERE / f"{kind}.svg").open("w", encoding="utf-8", newline="") as out:
+            sk.plot(sk.iter_blocks(lines), out, kind=kind, bed_a=index)
+
+
 def main() -> None:
+    overviews()
     with (DATA / "genes.bed").open(encoding="utf-8") as handle:
         bed = sk.read_bed(handle)
     with (DATA / "Orthogroups.tsv").open(encoding="utf-8") as handle:
@@ -26,7 +56,9 @@ def main() -> None:
                 sk.iter_blocks(stream),
                 output,
                 kind=kind,
-                groups=groups if name == "memberships" else None,
+                groups=groups.for_species("Alpha", "Beta")
+                if name == "memberships"
+                else None,
                 bed_a=None if kind == "sizes" else bed,
             )
 

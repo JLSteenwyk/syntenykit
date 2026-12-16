@@ -78,7 +78,9 @@ DATA = {
         unmapped=COUNT,
     ),
     "plot": obj(
-        **TOTALS, kind={"enum": ["sizes", "dotplot", "links"]}, content=CONTENT
+        **TOTALS,
+        kind={"enum": ["sizes", "dotplot", "links", "map", "matrix"]},
+        content=CONTENT,
     ),
     "validate": obj(**TOTALS),
     "stats": obj(

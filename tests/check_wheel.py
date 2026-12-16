@@ -36,15 +36,16 @@ def check(directory: Path) -> None:
                 ]
                 == name
             )
-        assert b"<svg" in run(
-            *prefix,
-            "plot",
-            fixture,
-            "--kind",
-            "dotplot",
-            "--bed-a",
-            fixture.with_name("genes.bed"),
-        )
+        for kind in ("dotplot", "map", "matrix", "links"):
+            assert b"<svg" in run(
+                *prefix,
+                "plot",
+                fixture,
+                "--kind",
+                kind,
+                "--bed-a",
+                fixture.with_name("genes.bed"),
+            )
         assert b"Block 1" in run(*prefix, "inspect", fixture, "--gene", "C.7")
         assert run(*prefix, "filter", fixture, "--orientation", "minus").startswith(
             b"## Alignment 1"

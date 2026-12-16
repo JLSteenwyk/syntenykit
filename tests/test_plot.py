@@ -13,7 +13,7 @@ COORDS = BED.read_text(encoding="utf-8")
 NS = {"svg": "http://www.w3.org/2000/svg"}
 
 
-@pytest.mark.parametrize("kind", ["sizes", "links", "dotplot"])
+@pytest.mark.parametrize("kind", ["sizes", "links", "dotplot", "matrix", "map"])
 def test_svg_cli_and_api(kind):
     args = ["plot", FIXTURE, "--kind", kind]
     bed = None
@@ -29,7 +29,15 @@ def test_svg_cli_and_api(kind):
     root = ET.fromstring(svg)
     assert root.find("svg:desc", NS).text
     assert root.attrib["width"] == "180mm"
-    if kind == "sizes":
+    if kind == "matrix":
+        cells = root.findall(".//*[@data-count]")
+        assert {
+            (c.get("data-a"), c.get("data-b")): int(c.get("data-count")) for c in cells
+        } == {("aa1", "bb1"): 3, ("aa1", "bb2"): 2}
+        assert (
+            float(cells[0].get("r")) / float(cells[1].get("r"))
+        ) ** 2 == pytest.approx(1.5, rel=1e-4)
+    elif kind == "sizes":
         assert (
             sum(int(b.attrib["data-count"]) for b in root.findall(".//*[@data-count]"))
             == 2
@@ -107,3 +115,78 @@ def test_jcvi_requires_unique_coordinates_without_sequence_labels():
     assert (
         exc.value.diagnostic.code == "E_COORDINATE" and exc.value.diagnostic.line == 2
     )
+
+
+@pytest.mark.parametrize("kind", ["map", "matrix"])
+def test_overview_sides_and_validation(kind):
+    args = ["plot", FIXTURE, "--kind", kind]
+    assert run(*args, status=2).stderr
+    assert run(
+        *args,
+        "--bed-a",
+        BED,
+        "--groups",
+        FIXTURE.with_name("Orthogroups.tsv"),
+        status=2,
+    ).stderr
+    assert not run(*args, "--bed-a", BED, "--block-id", "99").stdout
+    # A sequence label can appear on both sides with different extents.
+    sample = SAMPLE.replace("bb1", "aa1").replace("bb2", "aa1")
+    second = sk.read_bed(
+        StringIO(
+            COORDS.replace("aa1", "other").replace("bb1", "aa1").replace("bb2", "aa1")
+        )
+    )
+    output = StringIO()
+    sk.plot(
+        sk.iter_blocks(StringIO(sample)),
+        output,
+        kind=kind,
+        bed_a=sk.read_bed(StringIO(COORDS)),
+        bed_b=second,
+    )
+    root = ET.fromstring(output.getvalue())
+    if kind == "matrix":
+        assert root.find(".//*[@data-count]").attrib["data-count"] == "5"
+    else:
+        assert "A · aa1 · 950 bp" in "".join(root.itertext())
+        assert "B · aa1 · 535 bp" in "".join(root.itertext())
+        assert len(root.findall(".//*[@data-block]")) == 5
+
+
+def test_detail_enlarges_most_populated_row_once():
+    blocks = list(sk.iter_blocks(StringIO(SAMPLE)))
+    out = StringIO()
+    sk.plot(blocks * 3, out, kind="dotplot", bed_a=sk.read_bed(StringIO(COORDS)))
+    root = ET.fromstring(out.getvalue())
+    assert "Inside bb1" in "".join(root.itertext())
+    assert "60.0%" in "".join(root.itertext())
+    assert len(root.findall(".//*[@data-block]")) == 15
+
+
+def test_species_selection_compares_memberships():
+    svg = run(
+        "plot",
+        FIXTURE,
+        "--kind",
+        "links",
+        "--bed-a",
+        BED,
+        "--groups",
+        FIXTURE.with_name("Orthogroups.tsv"),
+        "--species-a",
+        "Alpha",
+        "--species-b",
+        "Beta",
+    ).stdout
+    root = ET.fromstring(svg)
+    labels = "".join(root.itertext())
+    assert "All columns · A.2 × C.8 · ambiguous" in labels
+    assert "Alpha × Beta · A.2 × C.8 · shared" in labels
+    assert [e.get("data-status") for e in root.findall(".//*[@data-block]")] == [
+        "shared",
+        "shared",
+        "disjoint",
+        "shared",
+        "unmapped",
+    ]

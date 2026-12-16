@@ -6,7 +6,11 @@ coordinate plots, add orthogroup evidence and compare anchor networks.
 Detection happens upstream. SyntenyKIT reads the resulting files directly.
 Python 3.10+ is the only runtime requirement.
 
-![Synthetic blocks linking aa1 to bb1 and bb2](examples/links.svg)
+![Circular map of 1,865 synthetic anchor pairs on ten sequences per side](examples/map.svg)
+
+Explore the [sequence matrix](examples/matrix.svg), [gene links](examples/links.svg),
+[dot plot](examples/dotplot.svg), [orthogroup comparison](examples/memberships.svg)
+and [block sizes](examples/sizes.svg).
 
 | Task | Commands and reference |
 | --- | --- |
@@ -70,7 +74,7 @@ syntenykit plot tests/fixtures/two_blocks.collinearity --kind links --bed-a test
 ```
 
 The gene `A.2` appears in both blocks, with partners `B.2` and `C.8`. Its
-degree is two in the network. The figure above shows the two links from
+degree is two in the network. The [link diagram](examples/links.svg) shows the two links from
 the same position. BED intervals supply the coordinates.
 
 Use `-o` to create a new file. Existing outputs are protected. With `--json`,

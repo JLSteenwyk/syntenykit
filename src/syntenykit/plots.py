@@ -3,20 +3,33 @@
 from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass
-from math import ceil
 from typing import Iterable, Literal, TextIO
 from xml.etree import ElementTree as ET
 
 from .bed import BedIndex, Interval
 from .groups import Evidence, Membership, Orthogroups
 from .model import Anchor, Block, Validation
-from .svg import BLUE, GOLD, INK, MUTED, ROSE, Canvas, coord, title
+from .overview import circular, matrix
+from .svg import (
+    GOLD,
+    INK,
+    MUTED,
+    ORANGE,
+    ROSE,
+    TEAL,
+    Canvas,
+    Figure,
+    coord,
+    title,
+)
+from .svg import (
+    fit as _fit,
+)
 
-Kind = Literal["sizes", "dotplot", "links"]
-ORIENTATION = {"plus": BLUE, "minus": ROSE, "unknown": GOLD}
-MEMBERSHIP = {"shared": BLUE, "disjoint": ROSE, "ambiguous": GOLD, "unmapped": MUTED}
+Kind = Literal["sizes", "dotplot", "links", "map", "matrix"]
+ORIENTATION = {"plus": TEAL, "minus": ORANGE, "unknown": GOLD}
+MEMBERSHIP = {"shared": TEAL, "disjoint": ROSE, "ambiguous": GOLD, "unmapped": MUTED}
 COLORS = {**ORIENTATION, **MEMBERSHIP}
-DASHES = {"minus": "6 3", "disjoint": "7 3", "ambiguous": "3 2 1 2", "unmapped": "1 3"}
 
 
 @dataclass(frozen=True)
@@ -64,49 +77,25 @@ def _marker(c: Canvas, x: float, y: float, key: str, r: float) -> ET.Element:
     return c.add("rect", x=x - r, y=y - r, width=2 * r, height=2 * r, fill=color)
 
 
-def _bar_color(key: str) -> str:
-    return "url(#minus)" if key == "minus" else COLORS[key]
+def _totals(result: PlotSummary) -> str:
+    return f"{result.anchor_rows:,} anchor pair{'s' if result.anchor_rows != 1 else ''} across {result.blocks:,} block{'s' if result.blocks != 1 else ''}"
 
 
-def _legend(c: Canvas, result: PlotSummary, counts: Counter[str]) -> None:
-    if result.kind == "sizes":
-        defs = c.add("defs")
-        hatch = ET.SubElement(
-            defs,
-            "pattern",
-            id="minus",
-            width="7",
-            height="7",
-            patternUnits="userSpaceOnUse",
-            patternTransform="rotate(30)",
-        )
-        ET.SubElement(hatch, "rect", width="7", height="7", fill=ROSE)
-        ET.SubElement(hatch, "rect", width="2", height="7", fill="white", opacity=".55")
-    by_group = any(key in MEMBERSHIP for key in counts)
-    x = 30
-    for key, color in (MEMBERSHIP if by_group else ORIENTATION).items():
-        if not counts[key]:
-            continue
-        if result.kind == "sizes":
-            c.add("rect", x=x - 5, y=18, width=13, height=13, fill=_bar_color(key))
-        elif result.kind == "dotplot":
-            _marker(c, x + 2, 24, key, 5)
-        else:
-            c.add(
-                "path",
-                d=f"M{x - 7} 24h20",
-                stroke=color,
-                stroke_width=2.5,
-                stroke_dasharray=DASHES.get(key, "none"),
-            )
+def _legend(c: Canvas, counts: Counter[str]) -> None:
+    keys = [key for key in COLORS if key in counts]
+    for i, key in enumerate(keys):
+        x = 360 + (i - (len(keys) - 1) / 2) * 176
         label = f"{key.capitalize()} ({counts[key]:,})"
-        c.text(x + 19, 29, label, "start", font_size=13)
-        x += 170 if by_group else max(118, len(label) * 9 + 32)
-    c.line(24, 45, 696, 45, opacity=0.3)
-    if by_group:
-        return
-    totals = f"{result.blocks:,} block{'s' if result.blocks != 1 else ''}  /  {result.anchor_rows:,} anchor{'s' if result.anchor_rows != 1 else ''}"
-    c.text(695, 29, totals, "end", font_weight="bold", font_size=13)
+        left = x - 4 * len(label)
+        _marker(c, left, 178, key, 6)
+        c.text(
+            left + 14,
+            183,
+            label,
+            "start",
+            font_size=min(16, 270 / len(label)),
+            font_weight=700,
+        )
 
 
 def _sizes(blocks: Iterable[Block]) -> tuple[PlotSummary, Canvas]:
@@ -119,14 +108,8 @@ def _sizes(blocks: Iterable[Block]) -> tuple[PlotSummary, Canvas]:
     result = PlotSummary(
         sum(counts.values()), sum(n * freq for (n, _), freq in sizes.items()), "sizes"
     )
-    c = Canvas(
-        370,
-        "Block size distribution",
-        "Observed anchors per block, stacked by relative orientation. Counts in the legend refer to blocks.",
-    )
-    _legend(c, result, counts)
     if not sizes:
-        return result, c
+        return result, Canvas(1, "Empty", "")
     lo, hi = min(sizes)[0], max(sizes)[0]
     # Use equal-width classes for compact ranges. For long tails, group by
     # successive powers of two and label every class with inclusive bounds.
@@ -144,40 +127,58 @@ def _sizes(blocks: Iterable[Block]) -> tuple[PlotSummary, Canvas]:
     for (size, key), freq in sizes.items():
         bins[bisect_right(edges, size) - 1][key] += freq
 
-    tick = _step(max(sum(b.values()) for b in bins), 5)
-    ymax = tick * ceil(max(sum(b.values()) for b in bins) / tick)
-    left, right, top, base = 85, 690, 72, 302
-    scale = (base - top) / ymax
-    for level in range(0, ymax + 1, tick):
-        pos = base - scale * level
-        c.line(left, pos, right, pos, opacity=0.18 if level else 0.8)
-        c.text(left - 12, pos + 4, f"{level:,}", "end")
-    c.text(24, 187, "Blocks", transform="rotate(-90 24 187)", font_size=14)
-    width = (right - left) / len(bins)
-    w = min(width * 0.74, 88)
+    c = Figure(
+        298 + 45 * len(bins),
+        "Block size",
+        "How many pairs make a block?",
+        _totals(result),
+    )
+    _legend(c, counts)
+    c.caption(8, 233, "Pairs per block")
+    c.caption(599, 233, "Blocks", "end")
+    c.caption(710, 233, "Share", "end")
+    scale = 350 / max(sum(b.values()) for b in bins)
     for i, bucket in enumerate(bins):
-        x = left + (i + 0.5) * width
+        y = 270 + 45 * i
         lower, upper = edges[i], edges[i + 1] - 1
         label = str(lower) if lower == upper else f"{lower}–{upper}"
-        c.text(x, 323, label)
-        y = float(base)
-        for key in ORIENTATION:
+        c.text(
+            9,
+            y + 6,
+            label,
+            "start",
+            font_size=min(18, 245 / len(label)),
+            font_weight=600,
+        )
+        x = 165.0
+        c.add("rect", x=x, y=y - 13, width=350, height=26, fill=INK, opacity=0.045)
+        for key, color in ORIENTATION.items():
             if bucket[key]:
-                height = scale * bucket[key]
-                y -= height
+                width = bucket[key] * scale
                 bar = c.add(
                     "rect",
-                    x=x - w / 2,
-                    y=y,
-                    width=w,
-                    height=height,
-                    fill=_bar_color(key),
+                    x=x,
+                    y=y - 13,
+                    width=width,
+                    height=26,
+                    fill=color,
                     data_count=bucket[key],
+                    data_orientation=key,
                 )
                 title(bar, f"{label} anchors · {key} · {bucket[key]} blocks")
-        if bucket:
-            c.text(x, y - 6, f"{sum(bucket.values()):,}", font_weight="bold")
-    c.text((left + right) / 2, 353, "Anchors per block", font_size=14)
+                x += width
+        n = sum(bucket.values())
+        c.text(599, y + 6, f"{n:,}", "end", font_size=18, font_weight=800)
+        c.text(710, y + 6, f"{n / result.blocks:.1%}", "end", font_size=18, fill=MUTED)
+    c.line(8, y + 38, 710, y + 38, opacity=0.2)
+    c.text(
+        8,
+        y + 62,
+        "Each block contributes once. Size counts observed anchor rows.",
+        "start",
+        font_size=16,
+        fill=MUTED,
+    )
     return result, c
 
 
@@ -240,24 +241,15 @@ def _ticks(segment: _Segment, divisor: int) -> Iterable[tuple[float, str]]:
             yield segment.start + pos, f"{n / divisor:g}"
 
 
-def _fit(label: str, width: float) -> str:
-    capacity = int(width / 9)
-    if len(label) <= capacity:
-        return label
-    if capacity < 4:
-        return ""
-    return label[: capacity - 1] + "…"
-
-
 def _dotplot(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) -> None:
-    left, base, span = 137, 526, 448
+    left, base, span = 137, 674, 448
     top = base - span
     xtrack = _segments(bed_a, {p.a.sequence for p in points}, span)
     ytrack = _segments(bed_b, {p.b.sequence for p in points}, span)
     for horizontal, track in ((True, xtrack), (False, ytrack)):
         divisor, unit = _units(track)
         if horizontal:
-            c.text(left + span / 2, 598, f"Column A position ({unit})", font_size=14)
+            c.text(left + span / 2, 746, f"Column A position ({unit})", font_size=14)
         else:
             c.text(
                 35,
@@ -273,7 +265,7 @@ def _dotplot(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) 
                 c.line(x, base, x + s.width, base, color=INK, width=1.4)
                 c.line(x, base, x, top, opacity=0.3)
                 c.line(x + s.width, base, x + s.width, top, opacity=0.3)
-                c.text(left + mid, 570, _fit(name, s.width), font_weight="bold")
+                c.text(left + mid, 718, _fit(name, s.width), font_weight="bold")
             else:
                 y = base - s.start
                 c.line(left, y, left, y - s.width, color=INK, width=1.4)
@@ -337,20 +329,33 @@ def _identify(node: ET.Element, point: _Point) -> None:
 
 
 def _links(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) -> None:
-    left, span, top, base = 46, 628, 144, 320
+    left, span, top, base = 46, 628, 272, 410
     a = _segments(bed_a, {p.a.sequence for p in points}, span)
     b = _segments(bed_b, {p.b.sequence for p in points}, span)
     opacity = max(0.08, min(0.85, 7 / (len(points) ** 0.5)))
+    for key, color in COLORS.items():
+        gradient = c.add("linearGradient", id=key)
+        for offset, alpha in ((0, 1), (0.5, 0.56), (1, 1)):
+            ET.SubElement(
+                gradient,
+                "stop",
+                offset=str(offset),
+                attrib={"stop-color": color, "stop-opacity": str(alpha)},
+            )
+
+    def edge(track: dict[str, _Segment], g: Interval, sign: int) -> str:
+        s = track[g.sequence]
+        half = max(0.45, s.width * (g.end - g.start) / s.length / 2)
+        return coord(left + _position(track, g) + sign * half)
+
     for p in points:
-        xa, xb = coord(left + _position(a, p.a)), coord(left + _position(b, p.b))
+        xa, xb = edge(a, p.a, -1), edge(b, p.b, -1)
+        ra, rb = edge(a, p.a, 1), edge(b, p.b, 1)
         curve = c.add(
             "path",
-            d=f"M{xa} {top} C{xa} 242 {xb} 222 {xb} {base}",
-            fill="none",
-            stroke=COLORS[p.key],
-            stroke_opacity=opacity,
-            stroke_width=2 if len(points) < 150 else 1,
-            stroke_dasharray=DASHES.get(p.key, "none"),
+            d=f"M{xa} {top} C{xa} 340 {xb} 342 {xb} {base} H{rb} C{rb} 342 {ra} 340 {ra} {top} Z",
+            fill=f"url(#{p.key})",
+            fill_opacity=opacity,
         )
         _identify(curve, p)
     for col, track, y, sign in (("A", a, top, -1), ("B", b, base, 1)):
@@ -372,7 +377,7 @@ def _links(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) ->
             title(bar, f"{name} · 0–{s.length:,} bp")
             c.text(
                 x + s.width / 2,
-                y + sign * 72 + 4,
+                y + sign * 63 + 4,
                 _fit(name, s.width),
                 font_size=14,
                 font_weight="bold",
@@ -395,9 +400,9 @@ def _links(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) ->
                 "rect", x=center - width / 2, y=y - 5, width=width, height=10, fill=INK
             )
             title(feature, gene)
-            half = len(gene) * 4.5
+            half = len(gene) * 5.5
             if center - half > last and center + half < 715:
-                c.text(center, y + sign * 47 + 4, gene, font_style="italic")
+                c.text(center, y + sign * 40 + 4, gene, font_size=16, font_weight=700)
                 last = center + half + 8
 
 
@@ -410,14 +415,16 @@ def plot(
     bed_b: BedIndex | None = None,
     groups: Orthogroups | None = None,
 ) -> PlotSummary:
-    """Write an SVG figure. BED midpoints are required for links and dot plots."""
+    """Write a standalone SVG. All kinds except sizes require a BED index."""
     if kind == "sizes":
         if bed_a is not None or bed_b is not None or groups is not None:
             raise ValueError(
                 "The sizes plot does not use BED intervals or memberships."
             )
         summary, figure = _sizes(blocks)
-    elif kind in ("links", "dotplot"):
+    elif kind in ("links", "dotplot", "map", "matrix"):
+        if kind in ("map", "matrix") and groups is not None:
+            raise ValueError("Use links or dotplot for orthogroup evidence.")
         if bed_a is None:
             raise ValueError("Coordinate plots require --bed-a.")
         bed_b = bed_b or bed_a
@@ -444,22 +451,257 @@ def plot(
                     )
                 )
         summary = PlotSummary(block_count, len(points), kind)
-        figure = Canvas(
-            620 if kind == "dotplot" else 420,
-            "Anchor dot plot" if kind == "dotplot" else "Synteny links",
-            "Each mark connects two BED midpoints. Each sequence runs from zero to its last annotated end. "
-            + (
-                "Legend counts are anchors by orthogroup membership."
-                if groups
-                else "Legend counts are blocks by relative orientation."
-            ),
-        )
-        _legend(figure, summary, counts)
-        if points:
-            draw = _dotplot if kind == "dotplot" else _links
-            draw(figure, points, bed_a, bed_b)
+        if not points:
+            return summary
+        if kind == "matrix":
+            figure = matrix(points, bed_a, bed_b, _totals(summary))
+        elif kind == "map":
+            figure = Figure(
+                858, "Genome map", "A map of shared gene order", _totals(summary)
+            )
+            for node, point in circular(figure, points, bed_a, bed_b):
+                _identify(node, point)
+        else:
+            figure = _coordinates(summary, points, bed_a, bed_b, counts, groups)
     else:
         raise ValueError(f"Unknown plot kind {kind}.")
     if summary.blocks:
         output.write(figure.render())
     return summary
+
+
+def _rows(
+    c: Figure,
+    points: list[_Point],
+    bed_a: BedIndex,
+    bed_b: BedIndex,
+    top: int,
+    *,
+    inset: bool = False,
+) -> None:
+    """Stack independent B axes against a single shared A axis."""
+    name = points[0].a.sequence
+    track = _Segment(0, 524, bed_a.ends[name])
+    divisor, unit = _units({name: track})
+    rows: dict[str, list[_Point]] = {}
+    for point in points:
+        rows.setdefault(point.b.sequence, []).append(point)
+    names = [s for s in bed_b.ends if s in rows]
+    sparse = len(points) <= 12
+    step = 108 if sparse else 28
+    base = top + step * len(names)
+    left = 102
+
+    def x(p: _Point) -> float:
+        return left + track.width * p.a.midpoint / track.length
+
+    def axis(y: int, height: int) -> None:
+        for pos, label in _ticks(track, divisor):
+            c.line(left + pos, y - height, left + pos, y, opacity=0.15)
+            c.text(left + pos, y + 21, label, font_size=15, fill=MUTED)
+
+    focus = max(names, key=lambda n: len(rows[n]))
+    axis(base, base - top)
+    if sparse:
+        c.caption(8, top - 10, "B (bp)")
+        last = left - 50.0
+        for position, count in sorted(Counter(x(p) for p in points).items()):
+            if count > 1:
+                c.line(
+                    position, top, position, base, color=INK, opacity=0.55, width=1.5
+                )
+                ids = {p.anchor.gene_a for p in points if x(p) == position}
+                if len(ids) == 1:
+                    label = _fit(ids.pop(), 95)
+                    half = 5.5 * len(label)
+                    if position - half > last and position + half < 647:
+                        c.text(position, top - 10, label, font_size=16, font_weight=800)
+                        last = position + half + 8
+    else:
+        c.caption(8, top - 10, "Partner")
+    for i, s in enumerate(names):
+        y: float = base - i * step
+        highlighted = not sparse and s == focus
+        c.add(
+            "rect",
+            x=left,
+            y=y - step + 4,
+            width=track.width,
+            height=step - 4,
+            fill=TEAL if highlighted else INK,
+            opacity=0.12 if highlighted else 0.035,
+        )
+        c.text(8, y - step / 2 + 6, _fit(s, 90), "start", font_size=16, font_weight=800)
+        c.text(
+            710,
+            y - step / 2 + 6,
+            f"{len(rows[s]):,}",
+            "end",
+            font_size=16,
+            font_weight=800 if highlighted else 500,
+        )
+        if sparse:
+            c.text(
+                left - 6,
+                y - step + 16,
+                str(bed_b.ends[s]),
+                "end",
+                font_size=13,
+                fill=MUTED,
+            )
+            c.text(left - 6, y, "0", "end", font_size=13, fill=MUTED)
+    c.caption(708, top - 10, "Pairs", "end")
+    plotted = []
+    for p in points:
+        y = (
+            base
+            - names.index(p.b.sequence) * step
+            - 2
+            - (step - 8) * p.b.midpoint / bed_b.ends[p.b.sequence]
+        )
+        if sparse:
+            plotted.append((x(p), y, p))
+        node = _marker(c, x(p), y, p.key, 7 if sparse else 1.3)
+        if not inset:
+            node.set("data-x", coord(x(p)))
+            node.set("data-y", coord(y))
+            _identify(node, p)
+    if sparse:
+        labels: list[tuple[float, float, float]] = []
+        for xx, yy, p in plotted:
+            label = _fit(p.anchor.gene_b, 100)
+            width = len(label) * 10
+            for sign in (1, -1):
+                start = xx + 14 if sign == 1 else xx - 14 - width
+                end = start + width
+                if start < left or end > left + track.width:
+                    continue
+                if any(
+                    abs(yy - y) < 18 and start - 10 < px < end + 10
+                    for px, y, _ in plotted
+                ):
+                    continue
+                if any(
+                    abs(yy - y) < 20 and start < b and end > a for a, b, y in labels
+                ):
+                    continue
+                c.text(start, yy + 5, label, "start", font_size=16, font_weight=700)
+                labels.append((start, end, yy))
+                break
+    elif len(names) > 1:
+        c.line(8, base + 40, 712, base + 40, opacity=0.2)
+        c.heading(base + 77, "Inside " + _fit(focus, 205))
+        c.text(
+            710,
+            base + 76,
+            f"{len(rows[focus]):,} pairs    /    {len(rows[focus]) / len(points):.1%} of total",
+            "end",
+            font_size=16,
+            fill=MUTED,
+        )
+        base += 282
+        axis(base, 180)
+        v = _Segment(0, 180, bed_b.ends[focus])
+        scale, vunit = _units({focus: v})
+        for pos, label in _ticks(v, scale):
+            c.line(left, base - pos, left + track.width, base - pos, opacity=0.2)
+            c.text(left - 10, base - pos + 5, label, "end", font_size=15)
+        c.text(
+            20,
+            base - 90,
+            f"B ({vunit})",
+            font_size=16,
+            transform=f"rotate(-90 20 {base - 90})",
+        )
+        for p in rows[focus]:
+            _marker(c, x(p), base - 180 * p.b.midpoint / v.length, p.key, 1.65)
+    c.text(
+        364,
+        base + 55,
+        f"Position on {_fit(name, 280)} ({unit})",
+        font_size=17,
+        font_weight=700,
+    )
+
+
+def _comparison(c: Figure, points: list[_Point], groups: Orthogroups) -> None:
+    """Contrast unrestricted evidence with the user's explicit column selection."""
+    c.heading(538, "Orthogroup membership")
+    all_groups = groups.for_species()
+    selected = f"{groups.species_a or 'All'} × {groups.species_b or 'All'}"
+    for j, (name, table) in enumerate(
+        [("All columns", all_groups), (selected, groups)]
+    ):
+        x = 15 + 360 * j
+        c.caption(x, 581, _fit(name, 230))
+        for i, p in enumerate(points):
+            y = 615 + 38 * i
+            status = table.evidence(p.anchor).status
+            c.text(x, y + 5, _fit(p.anchor.gene_a, 100), "start", font_size=16)
+            c.text(x + 320, y + 5, _fit(p.anchor.gene_b, 100), "end", font_size=16)
+            c.line(x + 115, y, x + 205, y, color=COLORS[status], width=2.5)
+            for end in (115, 205):
+                node = _marker(c, x + end, y, status, 6)
+                title(
+                    node, f"{name} · {p.anchor.gene_a} × {p.anchor.gene_b} · {status}"
+                )
+
+
+def _coordinates(
+    summary: PlotSummary,
+    points: list[_Point],
+    bed_a: BedIndex,
+    bed_b: BedIndex,
+    counts: Counter[str],
+    groups: Orthogroups | None,
+) -> Figure:
+    links = summary.kind == "links"
+    n = len(points)
+    rows = len({p.b.sequence for p in points})
+    single = len({p.a.sequence for p in points}) == 1
+    compare = bool(
+        groups and (groups.species_a or groups.species_b) and n <= 12 and links
+    )
+    detail = (
+        single and rows <= 12 and (not links or (n <= 12 and rows <= 3 and not compare))
+    )
+    if not links and rows == 1 and n > 12:
+        detail = False
+    if compare:
+        height = 618 + 38 * n
+    elif detail:
+        height = (582 if links else 226) + (108 if n <= 12 else 28) * rows + 72
+        if n > 12:
+            height += 282
+    else:
+        height = 495 if links else 765
+    heading = "Synteny links" if links else "Anchor positions"
+    section = (
+        "Orthogroups" if groups else "Gene detail" if links else "Chromosome detail"
+    )
+    subtitle = _totals(summary) + (
+        "   /   Pairs by membership" if groups else "   /   Blocks by orientation"
+    )
+    if compare:
+        subtitle = _totals(summary) + "   /   Counts use selected columns"
+    c = Figure(height, section, heading, subtitle)
+    legend = counts.copy()
+    if compare and groups:
+        # Include statuses that disappear after filtering without inflating totals.
+        unrestricted = groups.for_species()
+        for p in points:
+            legend.setdefault(unrestricted.evidence(p.anchor).status, 0)
+    _legend(c, legend)
+    if links:
+        _links(c, points, bed_a, bed_b)
+        if compare or detail:
+            c.line(8, 496, 712, 496, opacity=0.2)
+        if compare and groups:
+            _comparison(c, points, groups)
+        elif detail:
+            c.heading(538, "Partner positions (bp)")
+    if detail:
+        _rows(c, points, bed_a, bed_b, 582 if links else 226, inset=links)
+    elif not links:
+        _dotplot(c, points, bed_a, bed_b)
+    return c

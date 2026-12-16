@@ -2,9 +2,10 @@
 
 import argparse
 from decimal import Decimal, InvalidOperation
-from typing import Any, NoReturn
+from typing import Any, NoReturn, get_args
 
 from . import BlockFilter, __version__
+from .plots import Kind
 
 
 class UsageError(Exception):
@@ -32,7 +33,7 @@ COMMANDS = {
     "inspect": "List selected block headers and optionally their anchor rows.",
     "filter": "Extract complete matching blocks in the input format.",
     "export": "Export one TSV row per anchor, including source lines and header fields.",
-    "plot": "Draw a block-size distribution, anchor dot plot or synteny links as SVG.",
+    "plot": "Draw SVG block sizes, dot plots, links, circular maps or sequence matrices.",
     "annotate": "Join anchors to OrthoHMM or OrthoFinder memberships in TSV.",
     "network": "Write an undirected anchor network, components or species profiles.",
     "compare": "Compare two input files by unordered gene or group pairs.",
@@ -122,13 +123,13 @@ def options(name: str) -> OptionMap:
         flags.update(GROUPS)
     if name == "plot":
         flags["--kind"] = dict(
-            choices=["sizes", "dotplot", "links"],
+            choices=list(get_args(Kind)),
             default="sizes",
             help="SVG figure type. Default sizes.",
         )
         flags["--bed-a"] = dict(
             metavar="BED",
-            help="BED4+ for column A or both columns. Required for links and dotplot.",
+            help="BED4+ for column A or both columns. Required for every kind except sizes.",
         )
         flags["--bed-b"] = dict(
             metavar="BED", help="Optional separate BED4+ for column B."
@@ -219,10 +220,10 @@ def parse(tokens: list[str]) -> argparse.Namespace:
     if inputs.count("-") > 1:
         raise UsageError("Standard input may be used only once.")
     if args.command == "plot":
-        if args.kind == "sizes" and args.groups:
+        if args.kind not in ("links", "dotplot") and args.groups:
             raise UsageError("Use --kind links or dotplot with --groups.")
         if args.kind == "sizes" and (args.bed_a or args.bed_b):
-            raise UsageError("Use --kind links or dotplot with BED coordinates.")
+            raise UsageError("BED coordinates require a coordinate plot.")
         if args.kind != "sizes" and not args.bed_a:
             raise UsageError("Coordinate plots require --bed-a.")
     return args

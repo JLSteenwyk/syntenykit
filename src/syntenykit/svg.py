@@ -86,3 +86,61 @@ class Canvas:
         return (
             INVALID_XML.sub("\ufffd", ET.tostring(self.root, encoding="unicode")) + "\n"
         )
+
+
+# ggpubfigs sequence colors. Reuse the same ordering in both overview plots.
+TEAL, ORANGE = "#009988", "#EE7733"
+PALETTE = (
+    ORANGE,
+    "#AA4499",
+    "#0077BB",
+    TEAL,
+    "#CC6677",
+    "#332288",
+    "#44AA99",
+    GOLD,
+    "#CC79A7",
+    "#277F8E",
+    "#785EF0",
+    "#AA3377",
+)
+
+
+def fit(label: str, width: float) -> str:
+    capacity = int(width / 10)
+    if len(label) <= capacity:
+        return label
+    if capacity < 4:
+        return ""
+    return label[: capacity - 1] + "…"
+
+
+class Figure(Canvas):
+    """Shared typography and margins for standalone figures."""
+
+    def __init__(self, height: int, section: str, heading: str, subtitle: str):
+        super().__init__(height, heading, subtitle)
+        self.root.set("font-family", "Lato, Arial, sans-serif")
+        self.add("rect", x=8, y=8, width=25, height=4, fill=TEAL)
+        self.add("rect", x=33, y=8, width=10, height=4, fill=ORANGE)
+        self.caption(8, 38, "SyntenyKIT")
+        self.caption(710, 38, section, "end")
+        self.line(8, 53, 712, 53, color=INK, opacity=0.55)
+        self.heading(103, heading, 39)
+        self.text(9, 137, subtitle, "start", font_size=17, fill=MUTED)
+
+    def caption(self, x: float, y: float, label: str, align: str = "start") -> None:
+        self.text(
+            x,
+            y,
+            label.upper(),
+            align,
+            font_size=13,
+            font_weight=800,
+            letter_spacing=1.8,
+        )
+
+    def heading(self, y: float, label: str, size: int = 26) -> None:
+        self.text(
+            8, y, label, "start", font_family="C059, Georgia, serif", font_size=size
+        )

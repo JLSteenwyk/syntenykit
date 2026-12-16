@@ -32,36 +32,56 @@ an empty TSV contains only column headings.
 ![Relative block orientation and gene positions on synthetic sequences](../examples/links.svg)
 
 ```sh
+syntenykit plot tests/fixtures/two_blocks.collinearity --kind map --bed-a tests/fixtures/genes.bed -o map.svg
+syntenykit plot tests/fixtures/two_blocks.collinearity --kind matrix --bed-a tests/fixtures/genes.bed -o matrix.svg
 syntenykit plot tests/fixtures/two_blocks.collinearity --kind sizes -o sizes.svg
 syntenykit plot tests/fixtures/two_blocks.collinearity --kind dotplot --bed-a tests/fixtures/genes.bed -o dots.svg
 syntenykit plot tests/fixtures/two_blocks.collinearity --kind links --bed-a tests/fixtures/genes.bed -o links.svg
 ```
 
-- [Size distribution](../examples/sizes.svg) uses observed anchor counts. For ranges
-  spanning a factor of 32 or more, bins grow geometrically to show the long
-  tail. Labels give inclusive bounds. The vertical axis always counts blocks.
-- [Dot plots](../examples/dotplot.svg) and link diagrams place anchor endpoints
-  at the midpoints of [BED4+](https://genome.ucsc.edu/FAQ/FAQformat.html#format1)
-  intervals. Supply sequence, zero-based start, exclusive end and exact gene ID.
-  A combined BED works for both columns. Add `--bed-b` for a separate B index.
-  Each sequence and gene combination must be unique. Unresolved coordinates fail.
-- Each axis uses the input BED order for selected sequences. Segments run
-  from zero to the last annotated end on that sequence. Scales are independent
-  between A and B. Labels are thinned when crowded. Filter to a smaller set of
-  blocks for detail. Hover over a mark in a standalone SVG for source IDs.
-  No matching blocks produce no figure.
+Use the same names with Python, for example
+`sk.plot(blocks, output, kind="map", bed_a=bed)`.
 
-Run `python examples/figures.py` to regenerate the editable 180 mm SVGs with
-the standard library. Colors follow the contrast_three and cividis_eight
-palettes in pypubfigs, the Python implementation of
-[ggpubfigs (Steenwyk & Rokas, 2021)](https://doi.org/10.1128/MRA.00871-21).
-Coordinate plots store the BED indices and one mark per selected anchor.
+- The [circular map](../examples/map.svg) places column A on the left and B
+  on the right. Each curve connects two gene midpoints. Arc lengths scale
+  with annotated extents within each half. Rim bars count endpoints in
+  28 equal intervals per sequence, with a shared maximum across both sides.
+- The [matrix](../examples/matrix.svg) uses circle area for the number of
+  pairs in a cell. Rows represent A and columns represent B. Both overviews
+  color by A sequence in BED order, cycling after 12 colors.
+- The [size distribution](../examples/sizes.svg) groups blocks by observed
+  anchor count. Horizontal bars count blocks by orientation. Share uses
+  all selected blocks. For ranges spanning a factor of 32 or more, bins
+  grow geometrically. Bounds are inclusive.
+- The [dot plot](../examples/dotplot.svg) locates each pair by its two gene
+  midpoints. With a single A sequence and 2–12 B sequences, each partner
+  has its own vertical scale. Above 12 pairs the busiest row also gets a
+  close-up on the same horizontal scale. Use `--sequence-a NAME` to focus.
+- [Link diagrams](../examples/links.svg) use ribbons spanning BED intervals
+  with a minimum visible width. For up to 12 pairs on one A and up to
+  three B sequences, a second panel shows positions. A guide marks
+  repeated A positions. Plus and minus describe block orientation.
+
+All kinds except `sizes` require [BED4+](https://genome.ucsc.edu/FAQ/FAQformat.html#format1)
+with sequence, zero-based start, exclusive end and exact gene ID. A combined
+BED works for both columns. Add `--bed-b` for a separate B index. Each
+sequence and gene combination must be unique. Unresolved coordinates fail.
+Sequences follow BED order from zero to their last annotated end. Crowded
+labels may be shortened or omitted. Hover over marks in a standalone SVG
+for details. No matching blocks produce no figure.
+
+Run `python examples/figures.py` to regenerate the editable 180 mm SVGs.
+The two overviews use a larger synthetic comparison generated in that script.
+The other examples use the five pairs from the commands above. The colors
+come from [ggpubfigs (Steenwyk & Rokas, 2021)](https://doi.org/10.1128/MRA.00871-21).
+Text uses Lato and C059 where available, with system fallbacks.
+Coordinate plots retain BED indices and selected pairs in memory.
 
 # Orthogroup membership
 
 ```sh
 syntenykit annotate tests/fixtures/two_blocks.collinearity --groups tests/fixtures/orthohmm_orthogroups.txt -o evidence.tsv
-syntenykit plot tests/fixtures/two_blocks.collinearity --kind links --bed-a tests/fixtures/genes.bed --groups tests/fixtures/Orthogroups.tsv -o membership.svg
+syntenykit plot tests/fixtures/two_blocks.collinearity --kind links --bed-a tests/fixtures/genes.bed --groups tests/fixtures/Orthogroups.tsv --species-a Alpha --species-b Beta -o membership.svg
 ```
 
 ![Membership evidence for each synthetic anchor](../examples/memberships.svg)
@@ -82,7 +102,9 @@ Shared membership alone cannot establish pairwise orthology. Exact IDs
 can recur across species. Use `--species-a Alpha --species-b Beta` to restrict
 the example to known columns. That resolves both ambiguous rows involving
 `A.2`. With `--groups`, link and dot plot legends count **anchors by membership
-status**. Hover over an anchor to inspect its candidates and orientation.
+status**. With up to 12 pairs and an explicit species selection, the link
+diagram compares all columns with the selected columns below the ribbons.
+Legend counts refer to the selected columns. Hover over an anchor to inspect its candidates and orientation.
 
 `--groups-format auto` recognizes the following membership files. Use a
 membership table, never a count matrix.

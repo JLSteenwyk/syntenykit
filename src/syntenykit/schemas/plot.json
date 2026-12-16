@@ -111,7 +111,9 @@
               "enum": [
                 "sizes",
                 "dotplot",
-                "links"
+                "links",
+                "map",
+                "matrix"
               ]
             },
             "content": {
