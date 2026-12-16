@@ -31,6 +31,7 @@ SCORES = "Conservation TSV from --all-genes, optionally compressed, or - for std
 MANIFEST = "Comparison manifest TSV with reference, bed_a, species, bed_b, format and anchors columns. Paths relative to manifest."
 BENCHMARKS = "Validation or method comparison JSONL, optionally gzip, or - for stdin."
 COMMANDS = {
+    "phylogeny": "Weight reference scores and reconstruct candidate ancestral adjacencies.",
     "duplicates": "Compare genomic context among alternative anchored copies.",
     "benchmark": "Plot existing validation or method comparison results.",
     "multispecies": "Score reference loci across targets with optional permutation tests.",
@@ -101,6 +102,7 @@ GROUPS: OptionMap = {
     ),
 }
 OUTPUTS = {
+    "phylogeny",
     "duplicates",
     "benchmark",
     "multispecies",
@@ -118,6 +120,7 @@ OUTPUTS = {
 }
 INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionally gzip, or - for plain stdin"
 INPUTS = {
+    "phylogeny": MANIFEST,
     "duplicates": MANIFEST,
     "benchmark": BENCHMARKS,
     "multispecies": MANIFEST,
@@ -128,6 +131,31 @@ SCHEMA_VERSION = "1"
 
 def options(name: str) -> OptionMap:
     flags: OptionMap = dict(COMMON)
+    if name == "phylogeny":
+        del flags["--format"]
+        flags["--tree"] = dict(help="Rooted Newick tree.")
+        flags["--tip-map"] = dict(
+            help="Two-column TSV mapping tree names to manifest names."
+        )
+        flags["--orthogroups"] = dict(help="OrthoFinder membership TSV.")
+        flags["--flank"] = dict(type=int, default=10, help="Genes on each side.")
+        flags["--rate"] = dict(
+            type=float, default=0.1, help="Symmetric change rate per branch unit."
+        )
+        flags["--cutoff"] = dict(
+            type=float, default=0.8, help="Posterior threshold for consensus calls."
+        )
+        flags["--table"] = dict(
+            choices=["genes", "adjacencies", "paths", "distance", "clades"],
+            help="Output table (default genes).",
+        )
+        flags["--view"] = dict(
+            choices=["heatmap", "ancestral", "changes", "distance"],
+            help="Draw a figure.",
+        )
+        flags["--gene"] = dict(help="Center heatmap on a reference gene.")
+        flags["--node"] = dict(help="Ancestor for paths (default root).")
+        flags["--dpi"] = dict(type=int, help="PNG resolution.")
     if name == "duplicates":
         del flags["--format"]
         flags["--orthogroups"] = dict(
@@ -236,7 +264,14 @@ def options(name: str) -> OptionMap:
             choices=["A", "B"],
             help="Select TSV side. A includes shared AB.",
         )
-    if name not in ("validate", "landscape", "multispecies", "benchmark", "duplicates"):
+    if name not in (
+        "validate",
+        "landscape",
+        "multispecies",
+        "benchmark",
+        "duplicates",
+        "phylogeny",
+    ):
         flags.update(FILTERS)
     if name == "inspect":
         flags["--anchors"] = dict(action="store_true", help="Include all anchor rows.")
@@ -340,6 +375,7 @@ def options(name: str) -> OptionMap:
                 "stack",
                 "plot",
                 "neighborhood",
+                "phylogeny",
                 "duplicates",
                 "benchmark",
                 "multispecies",
@@ -416,6 +452,27 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         and not (args.output or "").lower().endswith(".png")
     ):
         raise UsageError("Use --dpi with a PNG path.")
+    if args.command == "phylogeny":
+        if not args.tree or not args.orthogroups:
+            raise UsageError("Provide --tree and --orthogroups.")
+        if (
+            args.flank < 1
+            or not 0.5 < args.cutoff <= 1
+            or not 0 < args.rate < float("inf")
+        ):
+            raise UsageError("Use a positive flank and rate and cutoff in (0.5,1].")
+        if args.view and args.table:
+            raise UsageError("Choose a view or table.")
+        if (args.gene and args.view != "heatmap") or (
+            args.node and args.view != "ancestral"
+        ):
+            raise UsageError("Use --gene for heatmap or --node for ancestral.")
+        if not args.view and (args.output or "").lower().endswith(
+            (".svg", ".pdf", ".png")
+        ):
+            raise UsageError("Choose a view for figure output.")
+        if args.dpi is not None and not (args.output or "").lower().endswith(".png"):
+            raise UsageError("Use --dpi with PNG.")
     if args.command == "duplicates":
         if args.flank < 1 or args.max_gap < 0:
             raise UsageError("Use a positive flank and nonnegative maximum gap.")
@@ -539,6 +596,8 @@ def parse(tokens: list[str]) -> argparse.Namespace:
             "bed_b",
             "groups",
             "species_map",
+            "tree",
+            "tip_map",
             "orthogroups",
         )
     ]
@@ -564,6 +623,11 @@ def parse(tokens: list[str]) -> argparse.Namespace:
 
 
 def examples(name: str) -> list[str]:
+    if name == "phylogeny":
+        return [
+            "syntenykit phylogeny comparisons.tsv --tree species.nwk --orthogroups Orthogroups.tsv -o genes.tsv",
+            "syntenykit phylogeny --schema",
+        ]
     if name == "duplicates":
         return [
             "syntenykit duplicates comparisons.tsv --orthogroups Orthogroups.tsv -o duplicates.tsv",
@@ -626,6 +690,7 @@ def describe() -> dict[str, object]:
                 "input": INPUTS.get(name, INPUT),
                 "positionals": ["path", "other"] if name == "compare" else ["path"],
                 "required_flags": {
+                    "phylogeny": ["--tree", "--orthogroups"],
                     "landscape": ["--bed-a"],
                     "breakpoints": ["--bed-a"],
                     "stack": ["--track", "--bed-a"],

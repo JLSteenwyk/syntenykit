@@ -102,6 +102,17 @@ def check(directory: Path) -> None:
             == 3
         )
         assert data("duplicates", fixture.with_name("comparisons.tsv"))["families"] == 2
+        assert (
+            data(
+                "phylogeny",
+                fixture.with_name("comparisons.tsv"),
+                "--tree",
+                fixture.with_name("species.nwk"),
+                "--orthogroups",
+                fixture.with_name("Orthogroups.tsv"),
+            )["tips"]
+            == 3
+        )
         anchors = fixture.with_suffix(".anchors")
         groups = fixture.with_name("Orthogroups.tsv")
         assert data("stats", anchors, "--format", "jcvi")["unknown_blocks"] == 2

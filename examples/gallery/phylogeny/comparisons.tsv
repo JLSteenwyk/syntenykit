@@ -1,0 +1,8 @@
+reference	bed_a	species	bed_b	format	anchors
+Aster	Aster.bed	Birch	Birch.bed	jcvi	Birch.anchors
+Aster	Aster.bed	Cedar	Cedar.bed	jcvi	Cedar.anchors
+Aster	Aster.bed	Elm	Elm.bed	jcvi	Elm.anchors
+Aster	Aster.bed	Fir	Fir.bed	jcvi	Fir.anchors
+Aster	Aster.bed	Hazel	Hazel.bed	jcvi	Hazel.anchors
+Aster	Aster.bed	Iris	Iris.bed	jcvi	Iris.anchors
+Aster	Aster.bed	Juniper	Juniper.bed	jcvi	Juniper.anchors

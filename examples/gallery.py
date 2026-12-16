@@ -4,7 +4,9 @@ Palette credits: ggpubfigs, Steenwyk & Rokas 2021, doi:10.1128/MRA.00871-21.
 """
 
 from pathlib import Path
+import runpy
 import subprocess
+import tempfile
 import sys
 from xml.etree import ElementTree as ET
 
@@ -148,6 +150,18 @@ def copy_demo():
     save(DIR / "copies.groups.tsv", "\n".join(groups) + "\n")
 
 
+def tree_demo():
+    """Generate a fresh, known history without running the full benchmark."""
+    simulator = runpy.run_path(str(ROOT / "tools/simulate_phylogeny.py"))
+    dest = DIR / "phylogeny"
+    dest.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "demo"
+        simulator["save"](source, 2026)
+        for path in source.iterdir():
+            save(dest / path.name, path.read_text(encoding="utf-8"))
+
+
 def commands():
     d = "examples/gallery"
     small = "tests/fixtures"
@@ -155,6 +169,7 @@ def commands():
     tiny = f"{small}/two_blocks.collinearity --bed-a {small}/genes.bed"
     local = f"{d}/local.collinearity --bed-a {d}/local.bed"
     copies = f"duplicates {d}/copies.tsv --orthogroups {d}/copies.groups.tsv"
+    tree = f"phylogeny {d}/phylogeny/comparisons.tsv --tree {d}/phylogeny/species.nwk --orthogroups {d}/phylogeny/groups.tsv --rate 0.5"
     panel = f"multispecies {d}/panel.tsv"
     return [
         ("Circular map", f"plot {base} --kind map"),
@@ -206,6 +221,10 @@ def commands():
         ("Copy score differences", f"{copies} --view comparison --target South"),
         ("Anchored copies per group", f"{copies} --view heatmap"),
         ("Neighbor retention", f"{copies} --view retention --target North"),
+        ("Conservation across the species tree", f"{tree} --view heatmap"),
+        ("Candidate ancestral gene orders", f"{tree} --view ancestral"),
+        ("Candidate adjacency changes by branch", f"{tree} --view changes"),
+        ("Local context by tree distance", f"{tree} --view distance"),
     ]
 
 
@@ -219,6 +238,7 @@ def main():
     DIR.mkdir(exist_ok=True)
     demo()
     copy_demo()
+    tree_demo()
     prep = "conservation examples/gallery/B.collinearity --bed-a examples/gallery/A.bed --bed-b examples/gallery/B.bed --all-genes --flank 5 --groups examples/gallery/families.txt"
     (DIR / "scores.tsv").write_bytes(run(prep))
     intro = """# SyntenyKIT figure gallery
@@ -232,7 +252,9 @@ aggregates. All other examples use synthetic inputs. The [generator](../examples
 builds the inputs and runs every command offline. Run `python examples/gallery.py`
 to refresh the examples and this page. The gallery uses [ggpubfigs palettes](https://doi.org/10.1128/MRA.00871-21).
 
-[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md) · [Duplicate copies](duplicates.md)
+[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md) · [Duplicate copies](duplicates.md) · [Phylogeny](phylogeny.md)
+
+Figures 26–29 use a [simulated history](../examples/gallery/phylogeny/truth.json) with eight tips and 80 groups. Review the [effect of missing annotations](phylogeny-review.md) before interpreting candidate changes.
 
 """
     rows = []

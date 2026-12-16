@@ -63,6 +63,17 @@ PARTNER = obj(
     ),
 )
 DATA = {
+    "phylogeny": obj(
+        reference=TEXT,
+        tips=POSITIVE,
+        loci=COUNT,
+        characters=COUNT,
+        flank=POSITIVE,
+        rate=dict(type="number", exclusiveMinimum=0),
+        cutoff=dict(type="number", exclusiveMinimum=0.5, maximum=1),
+        unit_edges={"type": "boolean"},
+        content=CONTENT,
+    ),
     "duplicates": obj(
         reference=TEXT,
         species=array(TEXT),

@@ -207,6 +207,12 @@ def test_usage_and_output_conventions():
 def test_every_command_reports_invalid_inputs_and_usage():
     for command in invoke("--describe")["commands"]:
         extra = {
+            "phylogeny": [
+                "--tree",
+                FIXTURE.with_name("species.nwk"),
+                "--orthogroups",
+                FIXTURE.with_name("Orthogroups.tsv"),
+            ],
             "breakpoints": ["--bed-a", FIXTURE.with_name("genes.bed")],
             "landscape": ["--bed-a", FIXTURE.with_name("genes.bed")],
             "stack": [

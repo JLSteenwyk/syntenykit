@@ -9,7 +9,9 @@ aggregates. All other examples use synthetic inputs. The [generator](../examples
 builds the inputs and runs every command offline. Run `python examples/gallery.py`
 to refresh the examples and this page. The gallery uses [ggpubfigs palettes](https://doi.org/10.1128/MRA.00871-21).
 
-[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md) · [Duplicate copies](duplicates.md)
+[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md) · [Duplicate copies](duplicates.md) · [Phylogeny](phylogeny.md)
+
+Figures 26–29 use a [simulated history](../examples/gallery/phylogeny/truth.json) with eight tips and 80 groups. Review the [effect of missing annotations](phylogeny-review.md) before interpreting candidate changes.
 
 ## 1. Circular map
 
@@ -209,6 +211,38 @@ syntenykit duplicates examples/gallery/copies.tsv --orthogroups examples/gallery
 
 ```sh
 syntenykit duplicates examples/gallery/copies.tsv --orthogroups examples/gallery/copies.groups.tsv --view retention --target North -o figure-25.svg
+```
+
+## 26. Conservation across the species tree
+
+[<img width="460" alt="Conservation across the species tree" src="../examples/gallery/figure-26.svg">](../examples/gallery/figure-26.svg)
+
+```sh
+syntenykit phylogeny examples/gallery/phylogeny/comparisons.tsv --tree examples/gallery/phylogeny/species.nwk --orthogroups examples/gallery/phylogeny/groups.tsv --rate 0.5 --view heatmap -o figure-26.svg
+```
+
+## 27. Candidate ancestral gene orders
+
+[<img width="460" alt="Candidate ancestral gene orders" src="../examples/gallery/figure-27.svg">](../examples/gallery/figure-27.svg)
+
+```sh
+syntenykit phylogeny examples/gallery/phylogeny/comparisons.tsv --tree examples/gallery/phylogeny/species.nwk --orthogroups examples/gallery/phylogeny/groups.tsv --rate 0.5 --view ancestral -o figure-27.svg
+```
+
+## 28. Candidate adjacency changes by branch
+
+[<img width="460" alt="Candidate adjacency changes by branch" src="../examples/gallery/figure-28.svg">](../examples/gallery/figure-28.svg)
+
+```sh
+syntenykit phylogeny examples/gallery/phylogeny/comparisons.tsv --tree examples/gallery/phylogeny/species.nwk --orthogroups examples/gallery/phylogeny/groups.tsv --rate 0.5 --view changes -o figure-28.svg
+```
+
+## 29. Local context by tree distance
+
+[<img width="460" alt="Local context by tree distance" src="../examples/gallery/figure-29.svg">](../examples/gallery/figure-29.svg)
+
+```sh
+syntenykit phylogeny examples/gallery/phylogeny/comparisons.tsv --tree examples/gallery/phylogeny/species.nwk --orthogroups examples/gallery/phylogeny/groups.tsv --rate 0.5 --view distance -o figure-29.svg
 ```
 
 

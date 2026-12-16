@@ -10,7 +10,9 @@ include docs/comparison.jsonl
 include tests/fixtures/*.bed
 include examples/figures.py examples/*.svg
 include examples/gallery.py
-recursive-include examples/gallery *.bed *.collinearity *.anchors *.txt *.tsv *.svg
+recursive-include examples/gallery *.bed *.collinearity *.anchors *.txt *.tsv *.svg *.nwk *.json
 include tests/fixtures/*.anchors
 include tests/fixtures/*.txt tests/fixtures/*.tsv
 include docs/*.md docs/validation.jsonl
+include tools/simulate_phylogeny.py tests/fixtures/*.nwk
+include docs/phylogeny.jsonl

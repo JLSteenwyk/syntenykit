@@ -55,6 +55,9 @@ from .landscape import Landscape, landscape
 from .benchmark import Benchmark, benchmark
 from .multi import MultiSummary
 from .panel_io import run_manifest, read_manifest
+from .phylogeny import PhyloSummary, phylogeny, write_phylogeny
+from .tree import parse_newick
+from .phylo_plots import phylo_plot
 from .duplicates import DuplicateSummary, duplicates, write_duplicates
 from .duplicate_plots import copy_ribbons, copy_comparison, copy_heatmap, retention_plot
 from .io import read_lines, write_output
@@ -90,6 +93,7 @@ def _data(
     | Landscape
     | MultiSummary
     | Benchmark
+    | PhyloSummary
     | DuplicateSummary,
 ) -> dict[str, object]:
     data = asdict(result)
@@ -289,16 +293,64 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
         | Landscape
         | MultiSummary
         | Benchmark
+        | PhyloSummary
         | DuplicateSummary
     )
     selected = (
         criteria(args)
         if args.command
-        not in ("validate", "landscape", "multispecies", "benchmark", "duplicates")
+        not in (
+            "validate",
+            "landscape",
+            "multispecies",
+            "benchmark",
+            "duplicates",
+            "phylogeny",
+        )
         else None
     )
     with read_lines(args.path) as lines:
-        if args.command == "duplicates":
+        if args.command == "phylogeny":
+            aliases = {}
+            if args.tip_map:
+                with read_lines(args.tip_map) as rows:
+                    for i, line in enumerate(rows, 1):
+                        fields = line.rstrip("\r\n").split("\t")
+                        if len(fields) != 2 or not all(fields) or fields[0] in aliases:
+                            raise FormatError(
+                                Diagnostic(
+                                    "E_TIP_MAP",
+                                    "Expected unique tree names and manifest names.",
+                                    i,
+                                )
+                            )
+                        aliases[fields[0]] = fields[1]
+            with read_lines(args.tree) as rows:
+                tree = parse_newick("".join(rows), aliases=aliases)
+            with read_lines(args.orthogroups) as rows:
+                groups = read_orthogroups(rows)
+            ref, bed, panels, _ = read_manifest(lines, args.path)
+            try:
+                analysis = phylogeny(
+                    ref,
+                    bed,
+                    panels,
+                    tree=tree,
+                    groups=groups,
+                    flank=args.flank,
+                    rate=args.rate,
+                    cutoff=args.cutoff,
+                )
+                result = analysis.summary
+                if args.view:
+                    staged.write(phylo_plot(analysis, args.view, args.gene, args.node))
+                else:
+                    write_phylogeny(analysis, staged, args.table or "genes")
+            except FormatError:
+                raise
+            except ValueError as exc:
+                raise UsageError(str(exc)) from None
+        elif args.command == "duplicates":
             groups = None
             if args.orthogroups:
                 with read_lines(args.orthogroups) as rows:
@@ -395,6 +447,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
                     "plot",
                     "neighborhood",
                     "benchmark",
+                    "phylogeny",
                     "duplicates",
                     "multispecies",
                     "landscape",
@@ -419,7 +472,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
         for warning in warnings:
             print(f"{warning.code}: {warning.message}", file=sys.stderr)
         if not artifact and not isinstance(
-            result, (Landscape, MultiSummary, Benchmark, DuplicateSummary)
+            result, (Landscape, MultiSummary, Benchmark, PhyloSummary, DuplicateSummary)
         ):
             _human(result)
 

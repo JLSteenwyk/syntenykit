@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syntenykit"
-version = "0.12.0.dev0"
+version = "0.14.0.dev0"
 readme = "README.md"
 description = "Validate and plot synteny results offline, compare gene order across species and run permutation tests with Python or the CLI."
 requires-python = ">=3.10"

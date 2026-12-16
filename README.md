@@ -7,7 +7,7 @@ against shuffled genomes.
 Detection happens upstream. SyntenyKIT reads the resulting files directly.
 The core toolkit requires only Python 3.10+. PDF and PNG export use optional dependencies.
 
-**[Explore all 25 figures and copy the commands](docs/gallery.md)**
+**[Explore all 29 figures and copy the commands](docs/gallery.md)**
 
 ![Circular map of 1,865 synthetic anchor pairs on ten sequences per side](examples/map.svg)
 
@@ -24,6 +24,7 @@ Compare [sequence tracks](examples/stack.svg) and [gene neighborhoods](examples/
 | Score one gene or all anchored loci | [`conservation`](docs/conservation.md), [cross-species validation](docs/validation.md) and [method comparison](docs/comparison.md) |
 | Compare reference loci across species and test gene order | [`multispecies` and permutation tests](docs/multispecies.md) |
 | Compare alternative anchored copies | [`duplicates` and simulation controls](docs/duplicates.md) |
+| Compare neighborhoods on a species tree and infer candidate ancestral paths | [`phylogeny`](docs/phylogeny.md) and [simulation results](docs/phylogeny-review.md) |
 | Plot validation and method comparison reports | [`benchmark` and JSONL inputs](docs/benchmarks.md) |
 | Find candidate boundaries and plot local conservation | [`breakpoints` and `landscape`](docs/boundaries.md) |
 | Stack genomes, examine neighboring genes or export PDF and PNG | [`stack`, `neighborhood` and figure options](docs/tracks.md) |
@@ -50,7 +51,7 @@ Validation reports 2 blocks and 5 anchor rows. The full statistics for the
 ```json
 {
   "schema_version": "1",
-  "tool_version": "0.12.0.dev0",
+  "tool_version": "0.14.0.dev0",
   "command": "stats",
   "ok": true,
   "data": {

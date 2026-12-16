@@ -5,6 +5,15 @@ from importlib.metadata import version
 from .boundaries import breakpoints, write_boundaries, Breakpoints, Boundary, Scan, Link
 from .boundary_plots import boundary_map, detail as boundary_detail
 from .landscape import landscape, Landscape
+from .phylogeny import (
+    PhyloResult,
+    PhyloSummary,
+    phylogeny,
+    write_phylogeny,
+    neighborhoods,
+)
+from .tree import Tree, State, parse_newick, reconstruct
+from .phylo_plots import phylo_plot
 from .benchmark import Benchmark, BenchmarkKind, benchmark
 from .bed import BedIndex, Interval, read_bed
 from .blocks import (
@@ -71,6 +80,16 @@ __all__ = [
     "MatrixCell",
     "DuplicateSummary",
     "DuplicateResult",
+    "Tree",
+    "State",
+    "parse_newick",
+    "reconstruct",
+    "PhyloSummary",
+    "PhyloResult",
+    "phylogeny",
+    "write_phylogeny",
+    "neighborhoods",
+    "phylo_plot",
     "duplicates",
     "write_duplicates",
     "copy_ribbons",
