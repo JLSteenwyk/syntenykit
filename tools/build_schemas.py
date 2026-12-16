@@ -46,7 +46,32 @@ ANCHOR = obj(
     line=POSITIVE, block_id=COUNT, index=COUNT, gene_a=TEXT, gene_b=TEXT, value=TEXT
 )
 PAIR_COUNTS = obj(**TOTALS, distinct_pairs=COUNT, ambiguous=COUNT, unmapped=COUNT)
+TRACKS = obj(**TOTALS, panels=COUNT, repeated_loci=COUNT, content=CONTENT)
+PARTNER = obj(
+    partner=TEXT,
+    sequence=TEXT,
+    focal_flanks=COUNT,
+    partner_flanks=COUNT,
+    distinct_links=COUNT,
+    forward=COUNT,
+    reverse=COUNT,
+    order={"enum": ["forward", "reverse", "tie", "unsupported"]},
+    score=nullable(dict(type="number", minimum=0, maximum=1)),
+    multi_partner_loci=COUNT,
+    membership=nullable(
+        obj(shared=COUNT, disjoint=COUNT, ambiguous=COUNT, unmapped=COUNT)
+    ),
+)
 DATA = {
+    "conservation": obj(
+        **TOTALS,
+        gene=TEXT,
+        sequence=nullable(TEXT),
+        flank=COUNT,
+        partners=array(PARTNER),
+    ),
+    "stack": TRACKS,
+    "neighborhood": TRACKS,
     "network": obj(
         **TOTALS,
         nodes=COUNT,

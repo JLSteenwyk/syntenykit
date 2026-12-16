@@ -46,6 +46,13 @@ def check(directory: Path) -> None:
                 "--bed-a",
                 fixture.with_name("genes.bed"),
             )
+        for cmd, args in [
+            ("stack", ["--track", "aa1", "--track", "bb1"]),
+            ("neighborhood", ["--gene", "A.2", "--flank", "1"]),
+        ]:
+            assert b"<svg" in run(
+                *prefix, cmd, fixture, "--bed-a", fixture.with_name("genes.bed"), *args
+            )
         assert b"Block 1" in run(*prefix, "inspect", fixture, "--gene", "C.7")
         assert run(*prefix, "filter", fixture, "--orientation", "minus").startswith(
             b"## Alignment 1"
@@ -55,6 +62,17 @@ def check(directory: Path) -> None:
         def data(*args):
             return json.loads(run(*prefix, *args, "--json"))["data"]
 
+        assert [
+            r["score"]
+            for r in data(
+                "conservation",
+                fixture,
+                "--gene",
+                "A.2",
+                "--bed-a",
+                fixture.with_name("genes.bed"),
+            )["partners"]
+        ] == [0.8, 0.5]
         anchors = fixture.with_suffix(".anchors")
         groups = fixture.with_name("Orthogroups.tsv")
         assert data("stats", anchors, "--format", "jcvi")["unknown_blocks"] == 2

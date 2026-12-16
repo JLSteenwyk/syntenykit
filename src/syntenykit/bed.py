@@ -11,6 +11,7 @@ class Interval:
     sequence: str
     start: int
     end: int
+    strand: str | None = None
 
     @property
     def midpoint(self) -> float:
@@ -80,7 +81,8 @@ def read_bed(stream: Iterable[str]) -> BedIndex:
                     "E_BED", f"Duplicate BED entry for {gene} on {sequence}.", line
                 )
             )
-        entries[sequence] = Interval(sequence, left, right)
+        strand = fields[5] if len(fields) >= 6 and fields[5] in ("+", "-") else None
+        entries[sequence] = Interval(sequence, left, right, strand)
         ends[sequence] = max(ends.get(sequence, 0), right)
     if not ends:
         raise FormatError(Diagnostic("E_BED", "No BED intervals."))

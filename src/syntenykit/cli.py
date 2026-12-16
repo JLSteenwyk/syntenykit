@@ -14,6 +14,7 @@ from . import (
     BedIndex,
     Block,
     Comparison,
+    Conservation,
     Diagnostic,
     FormatError,
     Inspection,
@@ -23,6 +24,7 @@ from . import (
     annotate,
     build_network,
     compare,
+    conservation,
     export_tsv,
     filter_blocks,
     inspect_blocks,
@@ -47,6 +49,9 @@ from .arguments import (
     parse,
 )
 from .io import read_lines, write_output
+from .publication import FigureStyle, export_figure
+from .svg import PALETTE
+from .tracks import Track, neighborhood, stack
 
 
 def _json(
@@ -86,7 +91,13 @@ def _print_text(text: str) -> None:
 
 
 def _human(result: Validation | Comparison) -> None:
-    if isinstance(result, Inspection):
+    if isinstance(result, Conservation):
+        for row in result.partners:
+            score = "undefined" if row.score is None else f"{row.score:.3f}"
+            _print_text(
+                f"{result.gene} ↔ {row.partner} ({row.sequence})  score={score}  {row.order}  forward={row.forward}  reverse={row.reverse}  flanks={row.focal_flanks}/{row.partner_flanks}"
+            )
+    elif isinstance(result, Inspection):
         for record in result.records:
             h = record.header
             label = f"Block {h.block_id} (line {h.line})"
@@ -114,7 +125,11 @@ def _analyze(
     args: argparse.Namespace, blocks: Iterable[Block], out: TextIO
 ) -> Validation | Comparison:
     groups = None
-    if args.command in ("plot", "annotate", "compare") and args.groups:
+    if (
+        args.command
+        in ("plot", "annotate", "compare", "stack", "neighborhood", "conservation")
+        and args.groups
+    ):
         with read_lines(args.groups) as lines:
             membership = read_orthogroups(lines, format=args.groups_format or "auto")
         try:
@@ -138,7 +153,27 @@ def _analyze(
     if args.command == "annotate":
         assert groups is not None
         return annotate(blocks, groups, out)
-    if args.command == "plot":
+    if args.command in ("plot", "stack", "neighborhood", "conservation"):
+        if args.command != "conservation":
+            try:
+                style = FigureStyle(
+                    theme=args.theme,
+                    palette=tuple(args.palette.split(","))
+                    if args.palette is not None
+                    else (),
+                    labels=tuple(
+                        (pair.partition("=")[0], pair.partition("=")[2])
+                        for pair in args.rename or ()
+                    ),
+                    font=args.font,
+                    title=args.title,
+                    width_mm=args.width_mm,
+                    height_mm=args.height_mm,
+                    opacity=args.opacity,
+                    gene_gap=getattr(args, "gene_gap", None),
+                )
+            except ValueError as exc:
+                raise UsageError(str(exc)) from None
 
         def load_bed(path: str | None) -> BedIndex | None:
             if path is None:
@@ -146,10 +181,55 @@ def _analyze(
             with read_lines(path) as lines:
                 return read_bed(lines)
 
+        if args.command in ("stack", "neighborhood", "conservation"):
+            bed = load_bed(args.bed_a)
+            assert bed is not None
+            try:
+                if args.command == "stack":
+                    tracks = [
+                        Track(
+                            args.label[i] if args.label else seq,
+                            tuple(seq.split(",")),
+                            args.color[i] if args.color else PALETTE[i % len(PALETTE)],
+                        )
+                        for i, seq in enumerate(args.track)
+                    ]
+                    return stack(
+                        blocks,
+                        out,
+                        bed_a=bed,
+                        tracks=tracks,
+                        groups=groups,
+                        style=style,
+                    )
+                if args.command == "conservation":
+                    return conservation(
+                        blocks,
+                        bed_a=bed,
+                        bed_b=load_bed(args.bed_b),
+                        gene=args.gene,
+                        flank=args.flank,
+                        groups=groups,
+                    )
+                return neighborhood(
+                    blocks,
+                    out,
+                    style=style,
+                    bed_a=bed,
+                    bed_b=load_bed(args.bed_b),
+                    gene=args.gene,
+                    flank=args.flank,
+                    groups=groups,
+                )
+            except FormatError:
+                raise
+            except ValueError as exc:
+                raise UsageError(str(exc)) from None
         return plot(
             blocks,
             out,
             kind=args.kind,
+            style=style,
             groups=groups,
             bed_a=load_bed(args.bed_a),
             bed_b=load_bed(args.bed_b),
@@ -198,7 +278,21 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
             data["content"] = staged.read()
         else:
             if has_output:
-                write_output(staged, args.output)
+                if args.command in ("stack", "plot", "neighborhood") and (
+                    args.output or ""
+                ).lower().endswith((".png", ".pdf")):
+                    try:
+                        image = export_figure(
+                            staged.read(),
+                            "png" if args.output.lower().endswith(".png") else "pdf",
+                            dpi=args.dpi if args.dpi is not None else 300,
+                        )
+                    except ValueError as exc:
+                        raise UsageError(str(exc)) from None
+                    with open(args.output, "xb") as dest:
+                        dest.write(image)
+                else:
+                    write_output(staged, args.output)
             data["content"] = None
     if args.json:
         _json(args.command, data, warnings)

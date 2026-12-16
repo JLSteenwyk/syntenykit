@@ -12,6 +12,7 @@ from .blocks import (
     inspect_blocks,
     write_collinearity,
 )
+from .conservation import Conservation, PartnerScore, conservation
 from .formats import InputFormat, iter_blocks, write_jcvi
 from .groups import (
     AnnotationSummary,
@@ -27,10 +28,21 @@ from .network import Component, Edge, Network, NetworkSummary, Node, build_netwo
 from .network_io import NetworkTable, read_species_map, write_network
 from .pairs import Comparison, PairCounts, compare
 from .plots import PlotSummary, plot
+from .publication import FigureStyle, export_figure
 from .summary import stats, summarize, validate
+from .tracks import Track, TrackSummary, neighborhood, stack
 
 __version__ = version("syntenykit")
 __all__ = [
+    "FigureStyle",
+    "export_figure",
+    "conservation",
+    "Conservation",
+    "PartnerScore",
+    "Track",
+    "TrackSummary",
+    "stack",
+    "neighborhood",
     "Component",
     "Edge",
     "Network",

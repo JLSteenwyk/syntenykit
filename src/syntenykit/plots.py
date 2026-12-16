@@ -10,6 +10,7 @@ from .bed import BedIndex, Interval
 from .groups import Evidence, Membership, Orthogroups
 from .model import Anchor, Block, Validation
 from .overview import circular, matrix
+from .publication import FigureStyle
 from .svg import (
     GOLD,
     INK,
@@ -414,6 +415,7 @@ def plot(
     bed_a: BedIndex | None = None,
     bed_b: BedIndex | None = None,
     groups: Orthogroups | None = None,
+    style: FigureStyle = FigureStyle(),
 ) -> PlotSummary:
     """Write a standalone SVG. All kinds except sizes require a BED index."""
     if kind == "sizes":
@@ -466,7 +468,7 @@ def plot(
     else:
         raise ValueError(f"Unknown plot kind {kind}.")
     if summary.blocks:
-        output.write(figure.render())
+        output.write(style.render(figure))
     return summary
 
 

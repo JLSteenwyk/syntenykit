@@ -28,6 +28,9 @@ def decimal_limit(token: str) -> Decimal:
 
 
 COMMANDS = {
+    "conservation": "Measure local forward and reverse gene order around a focal pair.",
+    "stack": "Stack ordered genome tracks with direct anchor ribbons.",
+    "neighborhood": "Show a target gene and its anchored partner windows.",
     "validate": "Check block structure and count anchors.",
     "stats": "Summarize blocks, orientations and gene IDs.",
     "inspect": "List selected block headers and optionally their anchor rows.",
@@ -89,7 +92,16 @@ GROUPS: OptionMap = {
         metavar="NAME", help="Restrict B membership hits to an OrthoFinder column."
     ),
 }
-OUTPUTS = {"filter", "export", "plot", "annotate", "network", "compare"}
+OUTPUTS = {
+    "stack",
+    "neighborhood",
+    "filter",
+    "export",
+    "plot",
+    "annotate",
+    "network",
+    "compare",
+}
 INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionally gzip, or - for plain stdin"
 SCHEMA_VERSION = "1"
 
@@ -119,8 +131,30 @@ def options(name: str) -> OptionMap:
             default="gene",
             help="Compare exact genes or uniquely assigned groups. Default gene.",
         )
-    if name in ("plot", "annotate", "compare"):
+    if name in ("plot", "annotate", "compare", "stack", "neighborhood", "conservation"):
         flags.update(GROUPS)
+    if name in ("stack", "neighborhood", "conservation"):
+        flags["--bed-a"] = dict(
+            metavar="BED", help="Combined BED4+ or BED6 with strand."
+        )
+    if name in ("neighborhood", "conservation"):
+        flags["--gene"] = dict(help="Focal anchor gene on either side.")
+        flags["--flank"] = dict(
+            type=int, default=10, help="Number of neighboring genes on each side."
+        )
+        flags["--bed-b"] = dict(help="Optional separate BED for B.")
+    if name == "stack":
+        flags["--track"] = dict(
+            action="append",
+            metavar="SEQ[,SEQ]",
+            help="Ordered sequences in one genome. Repeat per track.",
+        )
+        flags["--label"] = dict(
+            action="append", help="Track label. Repeat once per track."
+        )
+        flags["--color"] = dict(
+            action="append", help="Quoted #RRGGBB. Repeat once per track."
+        )
     if name == "plot":
         flags["--kind"] = dict(
             choices=list(get_args(Kind)),
@@ -134,9 +168,42 @@ def options(name: str) -> OptionMap:
         flags["--bed-b"] = dict(
             metavar="BED", help="Optional separate BED4+ for column B."
         )
+    if name in ("stack", "neighborhood", "plot"):
+        flags.update(
+            {
+                "--theme": dict(
+                    choices=["default", "grayscale", "colorblind"],
+                    default="default",
+                    help="Figure palette.",
+                ),
+                "--palette": dict(
+                    help="Comma-separated #RRGGBB colors. Quote the list."
+                ),
+                "--rename": dict(
+                    action="append",
+                    metavar="ID=LABEL",
+                    help="Replace one exact visible label. Repeat for multiple IDs.",
+                ),
+                "--font": dict(help="Local font family."),
+                "--title": dict(help="Custom figure title."),
+                "--width-mm": dict(type=float, help="Page width in mm."),
+                "--height-mm": dict(type=float, help="Page height in mm."),
+                "--opacity": dict(
+                    type=float, help="Ribbon or map link opacity from 0 to 1."
+                ),
+                "--dpi": dict(type=int, help="PNG resolution. Default 300."),
+            }
+        )
+        if name != "plot":
+            flags["--gene-gap"] = dict(
+                type=float, help="Fraction of each gene slot left open (0 to 0.9)."
+            )
     if name in OUTPUTS:
         flags["--output"] = dict(
-            metavar="FILE", help="Write a new file (-o). Default to stdout (-)."
+            metavar="FILE",
+            help="Write a new file (-o). PNG and PDF figures require the export extra."
+            if name in ("stack", "plot", "neighborhood")
+            else "Write a new file (-o). Default to stdout (-).",
         )
     return flags
 
@@ -146,7 +213,9 @@ def criteria(args: argparse.Namespace) -> BlockFilter:
         return BlockFilter(
             block_ids=tuple(args.block_id or ()),
             sequences=tuple(args.sequence or ()),
-            genes=tuple(args.gene or ()),
+            genes=()
+            if args.command in ("neighborhood", "conservation")
+            else tuple(args.gene or ()),
             orientation=args.orientation,
             sequence_a=args.sequence_a,
             sequence_b=args.sequence_b,
@@ -194,6 +263,20 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         if len(tokens) != 2:
             raise UsageError("Use --schema alone after the command.")
         return args
+    if args.command in ("stack", "neighborhood", "conservation") and not args.bed_a:
+        raise UsageError("Provide --bed-a.")
+    if args.command == "stack":
+        if len(args.track or []) < 2 or any(
+            opt is not None and len(opt) != len(args.track)
+            for opt in (args.label, args.color)
+        ):
+            raise UsageError(
+                "Repeat --track at least twice. Supply labels and colors for every track or omit them."
+            )
+    if args.command in ("neighborhood", "conservation") and (
+        not args.gene or args.flank < 0
+    ):
+        raise UsageError("Provide --gene and a nonnegative --flank.")
     if args.command == "network" and (args.table == "profiles") != (
         args.species_map is not None
     ):
@@ -204,7 +287,8 @@ def parse(tokens: list[str]) -> argparse.Namespace:
     if args.command == "annotate" and args.groups is None:
         raise UsageError("Provide a membership table with --groups.")
     if (
-        args.command in ("plot", "annotate", "compare")
+        args.command
+        in ("plot", "annotate", "compare", "stack", "neighborhood", "conservation")
         and not args.groups
         and (args.species_a or args.species_b or args.groups_format)
     ):
@@ -226,11 +310,19 @@ def parse(tokens: list[str]) -> argparse.Namespace:
             raise UsageError("BED coordinates require a coordinate plot.")
         if args.kind != "sizes" and not args.bed_a:
             raise UsageError("Coordinate plots require --bed-a.")
+    if args.command in ("plot", "stack", "neighborhood"):
+        if any("=" not in entry for entry in args.rename or []):
+            raise UsageError("Use --rename ID=LABEL.")
+        if args.dpi is not None and not (args.output or "").lower().endswith(".png"):
+            raise UsageError("Use --dpi with a PNG output path.")
     return args
 
 
 def examples(name: str) -> list[str]:
     extra = {
+        "conservation": " --gene A.2 --bed-a genes.bed",
+        "neighborhood": " --gene A.2 --bed-a genes.bed",
+        "stack": " --bed-a genes.bed --track aa1 --track bb1 --track bb2",
         "annotate": " --groups Orthogroups.tsv",
         "compare": " other.anchors --other-format jcvi",
     }.get(name, "")
@@ -257,7 +349,12 @@ def describe() -> dict[str, object]:
                 "purpose": purpose,
                 "input": INPUT,
                 "positionals": ["path", "other"] if name == "compare" else ["path"],
-                "required_flags": ["--groups"] if name == "annotate" else [],
+                "required_flags": {
+                    "stack": ["--track", "--bed-a"],
+                    "conservation": ["--gene", "--bed-a"],
+                    "neighborhood": ["--gene", "--bed-a"],
+                    "annotate": ["--groups"],
+                }.get(name, []),
                 "choices": {
                     flag: attrs["choices"]
                     for flag, attrs in options(name).items()

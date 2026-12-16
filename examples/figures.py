@@ -46,6 +46,30 @@ def main() -> None:
         bed = sk.read_bed(handle)
     with (DATA / "Orthogroups.tsv").open(encoding="utf-8") as handle:
         groups = sk.read_orthogroups(handle)
+    with (DATA / "two_blocks.collinearity").open(encoding="utf-8") as stream:
+        blocks = list(sk.iter_blocks(stream))
+    with (HERE / "stack.svg").open("w", encoding="utf-8", newline="") as output:
+        sk.stack(
+            blocks,
+            output,
+            bed_a=bed,
+            tracks=[
+                sk.Track(name, (name,), color)
+                for name, color in zip(
+                    ("bb1", "aa1", "bb2"), ("#0077BB", "#009988", "#7648A0")
+                )
+            ],
+            style=sk.FigureStyle(title="Three sequence tracks"),
+        )
+    with (HERE / "neighborhood.svg").open("w", encoding="utf-8", newline="") as output:
+        sk.neighborhood(
+            blocks,
+            output,
+            bed_a=bed,
+            gene="A.2",
+            flank=3,
+            style=sk.FigureStyle(theme="colorblind"),
+        )
     for name in ("sizes", "links", "dotplot", "memberships"):
         kind = "links" if name == "memberships" else name
         with (

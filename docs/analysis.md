@@ -7,7 +7,7 @@ syntenykit filter tests/fixtures/two_blocks.collinearity --orientation minus -o 
 syntenykit export subset.collinearity -o anchors.tsv
 ```
 
-All commands except `validate` accept whole-block filters. Repeating
+All commands except `validate` accept whole-block filters. In `neighborhood` and `conservation`, `--gene` selects the focal gene and retains information from other blocks. For other commands the following filtering rules apply. Repeating
 `--block-id`, `--gene` or `--sequence` selects alternatives within each flag.
 Different flags must all match. Gene and sequence matching is case-sensitive
 on either side. Use `--sequence-a` and `--sequence-b` for an ordered pair.

@@ -207,6 +207,26 @@ def test_usage_and_output_conventions():
 def test_every_command_reports_invalid_inputs_and_usage():
     for command in invoke("--describe")["commands"]:
         extra = {
+            "stack": [
+                "--bed-a",
+                FIXTURE.with_name("genes.bed"),
+                "--track",
+                "aa1",
+                "--track",
+                "bb1",
+            ],
+            "conservation": [
+                "--bed-a",
+                FIXTURE.with_name("genes.bed"),
+                "--gene",
+                "A.2",
+            ],
+            "neighborhood": [
+                "--bed-a",
+                FIXTURE.with_name("genes.bed"),
+                "--gene",
+                "A.2",
+            ],
             "compare": [FIXTURE],
             "annotate": ["--groups", FIXTURE.with_name("Orthogroups.tsv")],
         }.get(command, [])

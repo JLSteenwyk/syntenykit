@@ -4,7 +4,7 @@ SyntenyKIT is an offline Python toolkit for **existing synteny results**.
 Use it to validate MCScanX or JCVI output, inspect individual blocks, draw
 coordinate plots, add orthogroup evidence and compare anchor networks.
 Detection happens upstream. SyntenyKIT reads the resulting files directly.
-Python 3.10+ is the only runtime requirement.
+The core toolkit requires only Python 3.10+. PDF and PNG export use optional dependencies.
 
 ![Circular map of 1,865 synthetic anchor pairs on ten sequences per side](examples/map.svg)
 
@@ -12,10 +12,14 @@ Explore the [sequence matrix](examples/matrix.svg), [gene links](examples/links.
 [dot plot](examples/dotplot.svg), [orthogroup comparison](examples/memberships.svg)
 and [block sizes](examples/sizes.svg).
 
+Compare [sequence tracks](examples/stack.svg) and [gene neighborhoods](examples/neighborhood.svg).
+
 | Task | Commands and reference |
 | --- | --- |
 | Check a file or count blocks and anchor pairs | [`validate`, `stats` and input formats](docs/formats.md) |
 | Find blocks containing a gene, filter results or write TSV | [`inspect`, `filter`, `export`](docs/analysis.md) |
+| Score local gene order and inspect supporting pairs | [`conservation` and benchmarks](docs/conservation.md) |
+| Stack genomes, examine neighboring genes or export PDF and PNG | [`stack`, `neighborhood` and figure options](docs/tracks.md) |
 | Draw SVG figures or add OrthoHMM and OrthoFinder evidence | [`plot`, `annotate`](docs/analysis.md#svg-figures) |
 | Explore connected components, species profiles and pair overlap | [`network`, `compare`](docs/networks.md) |
 | Use the Python API, JSON schemas or handle errors | [Python and automation guide](docs/automation.md) |
@@ -39,7 +43,7 @@ Validation reports 2 blocks and 5 anchor rows. The full statistics for the
 ```json
 {
   "schema_version": "1",
-  "tool_version": "0.6.0",
+  "tool_version": "0.7.0.dev0",
   "command": "stats",
   "ok": true,
   "data": {
