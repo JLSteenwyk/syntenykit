@@ -83,6 +83,13 @@ def check(directory: Path) -> None:
             )["comparisons"]
             == 10
         )
+        bed = fixture.with_name("genes.bed")
+        assert data("breakpoints", fixture, "--bed-a", bed)["candidates"] == 0
+        scores = directory / "scores.tsv"
+        scores.write_bytes(
+            run(*prefix, "conservation", fixture, "--bed-a", bed, "--all-genes")
+        )
+        assert data("landscape", scores, "--bed-a", bed)["scored"] == 9
         anchors = fixture.with_suffix(".anchors")
         groups = fixture.with_name("Orthogroups.tsv")
         assert data("stats", anchors, "--format", "jcvi")["unknown_blocks"] == 2

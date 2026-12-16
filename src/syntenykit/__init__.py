@@ -2,6 +2,9 @@
 
 from importlib.metadata import version
 
+from .boundaries import breakpoints, write_boundaries, Breakpoints, Boundary, Scan, Link
+from .boundary_plots import boundary_map, detail as boundary_detail
+from .landscape import landscape, Landscape
 from .bed import BedIndex, Interval, read_bed
 from .blocks import (
     BlockFilter,
@@ -42,6 +45,16 @@ from .tracks import Track, TrackSummary, neighborhood, stack
 
 __version__ = version("syntenykit")
 __all__ = [
+    "breakpoints",
+    "write_boundaries",
+    "Breakpoints",
+    "Boundary",
+    "Scan",
+    "Link",
+    "boundary_map",
+    "boundary_detail",
+    "landscape",
+    "Landscape",
     "GenomeScore",
     "GenomeSummary",
     "iter_conservation",

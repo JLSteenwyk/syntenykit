@@ -49,6 +49,9 @@ from .arguments import (
     describe,
     parse,
 )
+from .boundaries import breakpoints, write_boundaries
+from .boundary_plots import boundary_map, detail
+from .landscape import Landscape, landscape
 from .io import read_lines, write_output
 from .publication import FigureStyle, export_figure
 from .svg import PALETTE
@@ -76,7 +79,7 @@ def _json(
     )
 
 
-def _data(result: Validation | Comparison) -> dict[str, object]:
+def _data(result: Validation | Comparison | Landscape) -> dict[str, object]:
     data = asdict(result)
     if isinstance(result, Stats) and result.unknown_blocks:
         data["unknown_blocks"] = result.unknown_blocks
@@ -268,10 +271,42 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
             seen = True
             yield block
 
-    result: Validation | Comparison
-    selected = criteria(args) if args.command != "validate" else None
+    result: Validation | Comparison | Landscape
+    selected = criteria(args) if args.command not in ("validate", "landscape") else None
     with read_lines(args.path) as lines:
-        if selected is None:
+        if args.command in ("landscape", "breakpoints"):
+            with read_lines(args.bed_a) as stream:
+                bed = read_bed(stream)
+            if args.command == "landscape":
+                result, rendered = landscape(
+                    lines,
+                    bed_a=bed,
+                    bin_size=args.bin_size,
+                    side=args.side,
+                    table=args.table,
+                )
+                staged.write(rendered)
+            else:
+                assert selected is not None
+                other = None
+                if args.bed_b:
+                    with read_lines(args.bed_b) as stream:
+                        other = read_bed(stream)
+                scan = breakpoints(
+                    filter_blocks(source(lines), selected),
+                    bed_a=bed,
+                    bed_b=other,
+                    support=args.support,
+                    gap=args.gap,
+                )
+                result = scan.summary
+                if args.map:
+                    staged.write(boundary_map(scan, args.map))
+                elif args.detail:
+                    staged.write(detail(scan, args.detail))
+                else:
+                    write_boundaries(scan, staged)
+        elif selected is None:
             result = validate(lines, format=args.format)
         else:
             result = _analyze(args, filter_blocks(source(lines), selected), staged)
@@ -288,9 +323,13 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
             data["content"] = staged.read()
         else:
             if has_output:
-                if args.command in ("stack", "plot", "neighborhood") and (
-                    args.output or ""
-                ).lower().endswith((".png", ".pdf")):
+                if args.command in (
+                    "stack",
+                    "plot",
+                    "neighborhood",
+                    "landscape",
+                    "breakpoints",
+                ) and (args.output or "").lower().endswith((".png", ".pdf")):
                     try:
                         image = export_figure(
                             staged.read(),
@@ -309,7 +348,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
     else:
         for warning in warnings:
             print(f"{warning.code}: {warning.message}", file=sys.stderr)
-        if not artifact:
+        if not artifact and not isinstance(result, Landscape):
             _human(result)
 
 

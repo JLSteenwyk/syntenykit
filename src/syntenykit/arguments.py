@@ -27,7 +27,10 @@ def decimal_limit(token: str) -> Decimal:
     return value
 
 
+SCORES = "Conservation TSV from --all-genes, optionally compressed, or - for stdin."
 COMMANDS = {
+    "breakpoints": "Scan ordered anchor runs for candidate boundaries on side A.",
+    "landscape": "Plot mean conservation in physical bins from an all-genes TSV.",
     "conservation": "Measure local gene order for one gene or all anchored loci.",
     "stack": "Stack ordered genome tracks with direct anchor ribbons.",
     "neighborhood": "Show a target gene and its anchored partner windows.",
@@ -93,6 +96,8 @@ GROUPS: OptionMap = {
     ),
 }
 OUTPUTS = {
+    "breakpoints",
+    "landscape",
     "conservation",
     "stack",
     "neighborhood",
@@ -109,7 +114,39 @@ SCHEMA_VERSION = "1"
 
 def options(name: str) -> OptionMap:
     flags: OptionMap = dict(COMMON)
-    if name != "validate":
+    if name in ("breakpoints", "landscape"):
+        flags["--bed-a"] = dict(help="BED for reference coordinates.")
+        flags["--dpi"] = dict(type=int, help="PNG resolution.")
+    if name == "breakpoints":
+        flags["--bed-b"] = dict(help="Optional partner BED.")
+        flags["--support"] = dict(
+            type=int, default=4, help="Ordered pairs per flank (default 4, minimum 3)."
+        )
+        flags["--gap"] = dict(
+            type=int, default=10, help="Maximum rank step within a flank (default 10)."
+        )
+        flags["--map"] = dict(
+            metavar="SEQ", help="Draw a map of this reference sequence."
+        )
+        flags["--detail"] = dict(
+            type=int,
+            metavar="N",
+            help="Draw evidence for candidate N, numbered from 1.",
+        )
+    if name == "landscape":
+        del flags["--format"]
+        flags["--table"] = dict(
+            action="store_true", help="Write occupied bins and local score dips as TSV."
+        )
+        flags["--bin-size"] = dict(
+            type=int, help="Bin width in bp. Default about 120 bins on longest track."
+        )
+        flags["--side"] = dict(
+            default="A",
+            choices=["A", "B"],
+            help="Select TSV side. A includes shared AB.",
+        )
+    if name not in ("validate", "landscape"):
         flags.update(FILTERS)
     if name == "inspect":
         flags["--anchors"] = dict(action="store_true", help="Include all anchor rows.")
@@ -250,7 +287,9 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         sub = commands.add_parser(
             name, help=purpose, description=purpose, allow_abbrev=False
         )
-        sub.add_argument("path", nargs=arity, help=INPUT)
+        sub.add_argument(
+            "path", nargs=arity, help=SCORES if name == "landscape" else INPUT
+        )
         if name == "compare":
             sub.add_argument(
                 "other",
@@ -269,7 +308,34 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         if len(tokens) != 2:
             raise UsageError("Use --schema alone after the command.")
         return args
-    if args.command in ("stack", "neighborhood", "conservation") and not args.bed_a:
+    if args.command in ("landscape", "breakpoints"):
+        if args.dpi is not None and not (args.output or "").lower().endswith(".png"):
+            raise UsageError("Use --dpi with a PNG output path.")
+        if args.command == "landscape":
+            if args.table and (args.output or "").lower().endswith(
+                (".svg", ".png", ".pdf")
+            ):
+                raise UsageError("Choose a TSV path for --table.")
+            if args.bin_size is not None and not 1 <= args.bin_size <= 2**53:
+                raise UsageError("Use a bin size from 1 to 2^53 bp.")
+        else:
+            if (
+                args.support < 3
+                or args.gap < 1
+                or (args.detail is not None and args.detail < 1)
+            ):
+                raise UsageError("Use support >= 3, gap >= 1 and candidate >= 1.")
+            if args.map == "" or (args.map and args.detail):
+                raise UsageError("Select one map or detail view.")
+            if not (args.map or args.detail) and (args.output or "").lower().endswith(
+                (".png", ".pdf", ".svg")
+            ):
+                raise UsageError("Select --map or --detail for figure output.")
+    if (
+        args.command
+        in ("stack", "neighborhood", "conservation", "landscape", "breakpoints")
+        and not args.bed_a
+    ):
         raise UsageError("Provide --bed-a.")
     if args.command == "stack":
         if len(args.track or []) < 2 or any(
@@ -332,7 +398,13 @@ def parse(tokens: list[str]) -> argparse.Namespace:
 
 
 def examples(name: str) -> list[str]:
+    if name == "landscape":
+        return [
+            "syntenykit landscape conservation.tsv --bed-a genes.bed -o landscape.svg",
+            "syntenykit landscape --schema",
+        ]
     extra = {
+        "breakpoints": " --bed-a genes.bed",
         "conservation": " --gene A.2 --bed-a genes.bed",
         "neighborhood": " --gene A.2 --bed-a genes.bed",
         "stack": " --bed-a genes.bed --track aa1 --track bb1 --track bb2",
@@ -367,9 +439,11 @@ def describe() -> dict[str, object]:
         "commands": {
             name: {
                 "purpose": purpose,
-                "input": INPUT,
+                "input": SCORES if name == "landscape" else INPUT,
                 "positionals": ["path", "other"] if name == "compare" else ["path"],
                 "required_flags": {
+                    "landscape": ["--bed-a"],
+                    "breakpoints": ["--bed-a"],
                     "stack": ["--track", "--bed-a"],
                     "conservation": ["--bed-a"],
                     "neighborhood": ["--gene", "--bed-a"],

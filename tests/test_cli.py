@@ -207,6 +207,8 @@ def test_usage_and_output_conventions():
 def test_every_command_reports_invalid_inputs_and_usage():
     for command in invoke("--describe")["commands"]:
         extra = {
+            "breakpoints": ["--bed-a", FIXTURE.with_name("genes.bed")],
+            "landscape": ["--bed-a", FIXTURE.with_name("genes.bed")],
             "stack": [
                 "--bed-a",
                 FIXTURE.with_name("genes.bed"),

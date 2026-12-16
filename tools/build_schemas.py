@@ -63,6 +63,18 @@ PARTNER = obj(
     ),
 )
 DATA = {
+    "breakpoints": obj(
+        **TOTALS, retained=COUNT, excluded=COUNT, candidates=COUNT, content=CONTENT
+    ),
+    "landscape": obj(
+        loci=COUNT,
+        scored=COUNT,
+        sequences=COUNT,
+        bin_size=POSITIVE,
+        troughs=COUNT,
+        flank=COUNT,
+        content=CONTENT,
+    ),
     "conservation": {
         "oneOf": [
             obj(
