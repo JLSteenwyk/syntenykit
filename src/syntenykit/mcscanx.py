@@ -1,51 +1,9 @@
 """Streaming reader for the MCScanX collinearity text format."""
 
 import re
-from dataclasses import dataclass
-from typing import Iterable, Iterator, Literal
+from typing import Iterable, Iterator, Literal, cast
 
-
-@dataclass(frozen=True)
-class Diagnostic:
-    code: str
-    message: str
-    line: int | None = None
-    block_id: int | None = None
-
-
-class FormatError(ValueError):
-    def __init__(self, diagnostic: Diagnostic):
-        self.diagnostic = diagnostic
-        super().__init__(diagnostic.message)
-
-
-@dataclass(frozen=True)
-class Header:
-    line: int
-    block_id: int
-    score: str
-    e_value: str
-    n: int
-    sequence_a: str
-    sequence_b: str
-    orientation: Literal["plus", "minus"]
-
-
-@dataclass(frozen=True)
-class Anchor:
-    line: int
-    block_id: int
-    index: int
-    gene_a: str
-    gene_b: str
-    value: str
-
-
-@dataclass(frozen=True)
-class Block:
-    header: Header
-    anchors: tuple[Anchor, ...]
-
+from .model import Anchor, Block, Diagnostic, FormatError, Header
 
 _NUMBER = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
 _HEADER = re.compile(
@@ -106,6 +64,7 @@ def iter_blocks(stream: Iterable[str]) -> Iterator[Block]:
                     )
                 )
             seen.add(block_id)
+            orientation = cast(Literal["plus", "minus"], orientation)
             header = Header(line, block_id, score, e_value, n, left, right, orientation)
         elif text.startswith("#"):
             if re.fullmatch(r"#+\s*Parameters\s*#*", text):

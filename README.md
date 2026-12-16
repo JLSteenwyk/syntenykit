@@ -1,6 +1,6 @@
 # SyntenyKIT
 
-Check one existing MCScanX collinearity file offline with Python 3.10+.
+Inspect, validate and export existing MCScanX results offline with Python 3.10+.
 Both entry points use the same standard-library reader. No MCScanX installation is required.
 
 ## Try it from the checkout
@@ -22,7 +22,7 @@ Validation reports 2 blocks and 5 anchor rows. The full statistics for the
 ```json
 {
   "schema_version": "1",
-  "tool_version": "0.1.0",
+  "tool_version": "0.2.0",
   "command": "stats",
   "ok": true,
   "data": {
@@ -47,6 +47,34 @@ punctuation and version suffixes. `A.2` occurs twice and counts once.
 Plus and minus count relative block orientations. The file alone cannot
 establish individual gene strands, species boundaries, genome gene counts,
 coverage or one-to-one orthology.
+
+## Inspect, filter and export
+
+```sh
+syntenykit inspect tests/fixtures/two_blocks.collinearity --gene A.2 --anchors
+syntenykit stats tests/fixtures/two_blocks.collinearity --min-anchors 3
+syntenykit filter tests/fixtures/two_blocks.collinearity --orientation minus -o subset.collinearity
+syntenykit export subset.collinearity -o anchors.tsv
+```
+
+All commands except `validate` accept whole-block filters. Repeating
+`--block-id`, `--gene` or `--sequence` selects alternatives within each flag.
+Different flags must all match. Gene and sequence matching is case-sensitive
+on either side. `--orientation` takes `plus` or `minus`. Limits on `--min-anchors`,
+`--max-anchors`, `--min-score` and `--max-e-value` are inclusive. A gene match
+keeps every row of its block. Use `inspect --anchors` to include those rows.
+
+`filter` normalizes layout and omits comments and preamble totals. `export`
+writes tab-separated fields with CSV quoting. It preserves block and row
+indices, header and row line numbers, gene IDs, labels and numeric tokens.
+This is lossless for parsed fields. It does not reproduce whitespace or comments.
+
+File-producing commands validate the entire input before emitting output.
+Default output is UTF-8 on stdout. Use `-o FILE` for a new file or `-o FILE.gz`
+for gzip. Existing files are protected. With `--json`, the output text is in
+`data.content` unless a file was requested, in which case it is null.
+No matches yield `W_NO_MATCHES`. An empty MCScanX selection writes no file and
+an empty TSV contains only column headings.
 
 ## Input and compatibility
 
@@ -105,6 +133,24 @@ Pass a fresh text stream per call. Use `validate(stream)` for counts or
 validate the whole file. Each pass retains the current block and seen block IDs.
 Statistics also store one entry per distinct gene ID.
 
+Compose the block API with a fresh iterator for each analysis.
+
+```python
+from syntenykit import BlockFilter, filter_blocks, inspect_blocks, iter_blocks
+
+with path.open(encoding="utf-8") as stream:
+    selected = filter_blocks(iter_blocks(stream), BlockFilter(genes=("A.2",)))
+    report = inspect_blocks(selected, include_anchors=True)
+    print([r.header.block_id for r in report.records])  # [0, 1]
+```
+
+`summarize(blocks)`, `write_collinearity(blocks, output)` and
+`export_tsv(blocks, output)` also consume block iterables. The Python writers
+stream directly into a caller-provided text handle opened with `newline=""`.
+An invalid tail can leave partial output in that handle. The CLI stages output
+in memory and spills to a temporary file over 1 MiB. JSON with inline content
+and inspection records are held in memory.
+
 ## Automation
 
 ```sh
@@ -115,7 +161,7 @@ syntenykit validate --schema
 syntenykit stats --schema
 ```
 
-The catalogue and both JSON Schemas are available offline. Schema version
+The catalogue and per-command JSON Schemas are available offline. Schema version
 `1` evolves independently of the tool version. JSON mode emits one object
 on stdout. Failures have `ok=false`, `data=null` and one diagnostic with a
 code, message, nullable one-based physical line and nullable block ID.

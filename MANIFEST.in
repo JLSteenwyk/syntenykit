@@ -1,2 +1,3 @@
 include tests/fixtures/*.collinearity
 include tests/*.py
+include tools/build_schemas.py

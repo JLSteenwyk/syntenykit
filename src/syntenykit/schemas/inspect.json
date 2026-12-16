@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SyntenyKIT inspect response v1",
+  "$defs": {
+    "diagnostic": {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "line",
+        "block_id"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[EW]_[A-Z_]+$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "block_id": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool_version",
+    "command",
+    "ok",
+    "data",
+    "warnings",
+    "errors"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "command": {
+      "const": "inspect"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "data": {},
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "blocks",
+            "anchor_rows",
+            "records"
+          ],
+          "properties": {
+            "blocks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "anchor_rows": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "records": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "header",
+                  "anchors"
+                ],
+                "properties": {
+                  "header": {
+                    "type": "object",
+                    "required": [
+                      "line",
+                      "block_id",
+                      "score",
+                      "e_value",
+                      "n",
+                      "sequence_a",
+                      "sequence_b",
+                      "orientation"
+                    ],
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "block_id": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "score": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "e_value": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "n": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "sequence_a": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sequence_b": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "orientation": {
+                        "enum": [
+                          "plus",
+                          "minus"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "anchors": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "line",
+                            "block_id",
+                            "index",
+                            "gene_a",
+                            "gene_b",
+                            "value"
+                          ],
+                          "properties": {
+                            "line": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "block_id": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "index": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "gene_a": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "gene_b": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "value": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "errors": {
+          "const": []
+        }
+      }
+    },
+    {
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "data": {
+          "const": null
+        },
+        "warnings": {
+          "const": []
+        },
+        "errors": {
+          "minItems": 1,
+          "maxItems": 1
+        }
+      }
+    }
+  ]
+}

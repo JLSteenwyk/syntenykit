@@ -1,0 +1,101 @@
+"""Regenerate standalone, offline response schemas for the installed package."""
+
+import json
+from pathlib import Path
+
+
+def obj(**fields):
+    return dict(
+        type="object",
+        required=list(fields),
+        properties=fields,
+        additionalProperties=False,
+    )
+
+
+def array(items):
+    return {"type": "array", "items": items}
+
+
+def nullable(schema):
+    return {"anyOf": [schema, {"type": "null"}]}
+
+
+COUNT = dict(type="integer", minimum=0)
+POSITIVE = dict(type="integer", minimum=1)
+TEXT = dict(type="string", minLength=1)
+DIAGNOSTIC = obj(
+    code=dict(type="string", pattern="^[EW]_[A-Z_]+$"),
+    message=TEXT,
+    line=nullable(POSITIVE),
+    block_id=nullable(COUNT),
+)
+TOTALS = dict(blocks=COUNT, anchor_rows=COUNT)
+CONTENT = {"type": ["string", "null"]}
+HEADER = obj(
+    line=POSITIVE,
+    block_id=COUNT,
+    score=TEXT,
+    e_value=TEXT,
+    n=POSITIVE,
+    sequence_a=TEXT,
+    sequence_b=TEXT,
+    orientation={"enum": ["plus", "minus"]},
+)
+ANCHOR = obj(
+    line=POSITIVE, block_id=COUNT, index=COUNT, gene_a=TEXT, gene_b=TEXT, value=TEXT
+)
+DATA = {
+    "validate": obj(**TOTALS),
+    "stats": obj(
+        **TOTALS,
+        distinct_gene_ids=COUNT,
+        plus_blocks=COUNT,
+        minus_blocks=COUNT,
+        min_anchors=nullable(POSITIVE),
+        max_anchors=nullable(POSITIVE),
+        mean_anchors=nullable(dict(type="number", minimum=1)),
+    ),
+    "inspect": obj(
+        **TOTALS, records=array(obj(header=HEADER, anchors=nullable(array(ANCHOR))))
+    ),
+    "filter": obj(**TOTALS, content=CONTENT),
+    "export": obj(**TOTALS, content=CONTENT),
+}
+
+
+def response(command, data):
+    issues = array({"$ref": "#/$defs/diagnostic"})
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": f"SyntenyKIT {command} response v1",
+        "$defs": {"diagnostic": DIAGNOSTIC},
+        **obj(
+            schema_version={"const": "1"},
+            tool_version=TEXT,
+            command={"const": command},
+            ok={"type": "boolean"},
+            data={},
+            warnings=issues,
+            errors=issues,
+        ),
+        "oneOf": [
+            dict(properties=dict(ok={"const": True}, data=data, errors={"const": []})),
+            dict(
+                properties=dict(
+                    ok={"const": False},
+                    data={"const": None},
+                    warnings={"const": []},
+                    errors=dict(minItems=1, maxItems=1),
+                )
+            ),
+        ],
+    }
+
+
+if __name__ == "__main__":
+    target = Path(__file__).resolve().parents[1] / "src" / "syntenykit" / "schemas"
+    for name, data in DATA.items():
+        (target / f"{name}.json").write_text(
+            json.dumps(response(name, data), indent=2) + "\n", encoding="utf-8"
+        )

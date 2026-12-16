@@ -15,7 +15,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "two_blocks.collinearity"
 SAMPLE = FIXTURE.read_text(encoding="utf-8")
 EXPECTED = {
     "schema_version": "1",
-    "tool_version": "0.1.0",
+    "tool_version": sk.__version__,
     "command": "stats",
     "ok": True,
     "data": {
@@ -108,12 +108,18 @@ def test_input_modes(tmp_path):
 
 def test_discovery():
     catalogue = invoke("--describe")
-    assert set(catalogue["commands"]) == {"validate", "stats"}
+    assert set(catalogue["commands"]) == {
+        "validate",
+        "stats",
+        "inspect",
+        "export",
+        "filter",
+    }
     assert set(catalogue["exit_codes"]) == set("0123")
     assert invoke("unknown", "--json", status=2)["command"] is None
     assert (
         subprocess.check_output(["syntenykit", "--version"]).strip()
-        == b"syntenykit 0.1.0"
+        == f"syntenykit {sk.__version__}".encode()
     )
     assert b"anchor rows=5" in subprocess.check_output(
         ["syntenykit", "validate", FIXTURE]

@@ -5,12 +5,13 @@ import os
 import subprocess
 import tempfile
 import venv
+from importlib.metadata import version
 from pathlib import Path
 
 
 def check(directory: Path) -> None:
     root = Path(__file__).resolve().parents[1]
-    (wheel,) = (root / "dist").glob("syntenykit-*-py3-none-any.whl")
+    wheel = root / "dist" / f"syntenykit-{version('syntenykit')}-py3-none-any.whl"
     fixture = root / "tests" / "fixtures" / "two_blocks.collinearity"
     venv.create(directory, with_pip=True)
     windows = os.name == "nt"
@@ -26,10 +27,21 @@ def check(directory: Path) -> None:
     run(python, "-m", "pip", "install", "--no-index", wheel)
     run(python, "-m", "pip", "check")
     for prefix in [(cli,), (python, "-m", "syntenykit")]:
-        assert json.loads(run(*prefix, "--describe"))["schema_version"] == "1"
+        catalogue = json.loads(run(*prefix, "--describe"))
+        assert catalogue["schema_version"] == "1"
+        for name in catalogue["commands"]:
+            assert (
+                json.loads(run(*prefix, name, "--schema"))["properties"]["command"][
+                    "const"
+                ]
+                == name
+            )
+        assert b"Block 1" in run(*prefix, "inspect", fixture, "--gene", "C.7")
+        assert run(*prefix, "filter", fixture, "--orientation", "minus").startswith(
+            b"## Alignment 1"
+        )
+        assert len(run(*prefix, "export", fixture).splitlines()) == 6
         for command in ("validate", "stats"):
-            schema = json.loads(run(*prefix, command, "--schema"))
-            assert schema["properties"]["command"]["const"] == command
             response = json.loads(run(*prefix, command, fixture, "--json"))
             expected = {"blocks": 2, "anchor_rows": 5}
             if command == "stats":

@@ -20,18 +20,26 @@
           "minLength": 1
         },
         "line": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 1
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "block_id": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 0
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -116,25 +124,37 @@
               "minimum": 0
             },
             "min_anchors": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 1
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "max_anchors": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 1
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "mean_anchors": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 1
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "additionalProperties": false
