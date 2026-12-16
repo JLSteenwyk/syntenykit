@@ -18,7 +18,7 @@ Compare [sequence tracks](examples/stack.svg) and [gene neighborhoods](examples/
 | --- | --- |
 | Check a file or count blocks and anchor pairs | [`validate`, `stats` and input formats](docs/formats.md) |
 | Find blocks containing a gene, filter results or write TSV | [`inspect`, `filter`, `export`](docs/analysis.md) |
-| Score local gene order and inspect supporting pairs | [`conservation`](docs/conservation.md) and [cross-species validation](docs/validation.md) |
+| Score one gene or all anchored loci | [`conservation`](docs/conservation.md), [cross-species validation](docs/validation.md) and [method comparison](docs/comparison.md) |
 | Stack genomes, examine neighboring genes or export PDF and PNG | [`stack`, `neighborhood` and figure options](docs/tracks.md) |
 | Draw SVG figures or add OrthoHMM and OrthoFinder evidence | [`plot`, `annotate`](docs/analysis.md#svg-figures) |
 | Explore connected components, species profiles and pair overlap | [`network`, `compare`](docs/networks.md) |
@@ -43,7 +43,7 @@ Validation reports 2 blocks and 5 anchor rows. The full statistics for the
 ```json
 {
   "schema_version": "1",
-  "tool_version": "0.7.0.dev0",
+  "tool_version": "0.8.0.dev0",
   "command": "stats",
   "ok": true,
   "data": {

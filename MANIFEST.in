@@ -3,6 +3,8 @@ include tests/*.py
 include tools/build_schemas.py
 include tools/benchmark_conservation.py
 include tools/validate_conservation.py tools/validation_inputs.tsv
+include tools/comparison/run.py tools/comparison/blocks.R tools/comparison/goc.pl
+include docs/comparison.jsonl
 include tests/fixtures/*.bed
 include examples/figures.py examples/*.svg
 include tests/fixtures/*.anchors

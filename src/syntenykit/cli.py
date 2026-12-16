@@ -36,6 +36,7 @@ from . import (
     summarize,
     validate,
     write_collinearity,
+    write_conservation,
     write_jcvi,
     write_network,
 )
@@ -203,6 +204,15 @@ def _analyze(
                         style=style,
                     )
                 if args.command == "conservation":
+                    if args.all_genes:
+                        return write_conservation(
+                            blocks,
+                            out,
+                            bed_a=bed,
+                            bed_b=load_bed(args.bed_b),
+                            flank=args.flank,
+                            groups=groups,
+                        )
                     return conservation(
                         blocks,
                         bed_a=bed,
@@ -270,7 +280,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
         warnings = (Diagnostic("W_NO_MATCHES", "No blocks matched the filters."),)
 
     data = _data(result) if args.json else {}
-    artifact = args.command in OUTPUTS
+    artifact = args.command in OUTPUTS and not isinstance(result, Conservation)
     if artifact:
         has_output = staged.tell() != 0
         staged.seek(0)

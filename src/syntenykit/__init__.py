@@ -12,7 +12,15 @@ from .blocks import (
     inspect_blocks,
     write_collinearity,
 )
-from .conservation import Conservation, PartnerScore, conservation
+from .conservation import (
+    Conservation,
+    GenomeScore,
+    GenomeSummary,
+    PartnerScore,
+    conservation,
+    iter_conservation,
+    write_conservation,
+)
 from .formats import InputFormat, iter_blocks, write_jcvi
 from .groups import (
     AnnotationSummary,
@@ -34,6 +42,10 @@ from .tracks import Track, TrackSummary, neighborhood, stack
 
 __version__ = version("syntenykit")
 __all__ = [
+    "GenomeScore",
+    "GenomeSummary",
+    "iter_conservation",
+    "write_conservation",
     "FigureStyle",
     "export_figure",
     "conservation",

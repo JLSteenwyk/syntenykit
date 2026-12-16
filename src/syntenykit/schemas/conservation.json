@@ -91,154 +91,203 @@
           "const": true
         },
         "data": {
-          "type": "object",
-          "required": [
-            "blocks",
-            "anchor_rows",
-            "gene",
-            "sequence",
-            "flank",
-            "partners"
-          ],
-          "properties": {
-            "blocks": {
-              "type": "integer",
-              "minimum": 0
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "blocks",
+                "anchor_rows",
+                "flank",
+                "loci",
+                "comparisons",
+                "scored",
+                "content"
+              ],
+              "properties": {
+                "blocks": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "anchor_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "flank": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "loci": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "comparisons": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scored": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "content": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
             },
-            "anchor_rows": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "gene": {
-              "type": "string",
-              "minLength": 1
-            },
-            "sequence": {
-              "anyOf": [
-                {
+            {
+              "type": "object",
+              "required": [
+                "blocks",
+                "anchor_rows",
+                "gene",
+                "sequence",
+                "flank",
+                "partners"
+              ],
+              "properties": {
+                "blocks": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "anchor_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "gene": {
                   "type": "string",
                   "minLength": 1
                 },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "flank": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "partners": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "required": [
-                  "partner",
-                  "sequence",
-                  "focal_flanks",
-                  "partner_flanks",
-                  "distinct_links",
-                  "forward",
-                  "reverse",
-                  "order",
-                  "score",
-                  "multi_partner_loci",
-                  "membership"
-                ],
-                "properties": {
-                  "partner": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "sequence": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "focal_flanks": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "partner_flanks": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "distinct_links": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "forward": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "reverse": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "order": {
-                    "enum": [
+                "sequence": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "flank": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "partners": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "partner",
+                      "sequence",
+                      "focal_flanks",
+                      "partner_flanks",
+                      "distinct_links",
                       "forward",
                       "reverse",
-                      "tie",
-                      "unsupported"
-                    ]
-                  },
-                  "score": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 1
+                      "order",
+                      "score",
+                      "multi_partner_loci",
+                      "membership"
+                    ],
+                    "properties": {
+                      "partner": {
+                        "type": "string",
+                        "minLength": 1
                       },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "multi_partner_loci": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "membership": {
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "required": [
-                          "shared",
-                          "disjoint",
-                          "ambiguous",
-                          "unmapped"
-                        ],
-                        "properties": {
-                          "shared": {
-                            "type": "integer",
-                            "minimum": 0
+                      "sequence": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "focal_flanks": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "partner_flanks": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "distinct_links": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "forward": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "reverse": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "order": {
+                        "enum": [
+                          "forward",
+                          "reverse",
+                          "tie",
+                          "unsupported"
+                        ]
+                      },
+                      "score": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
                           },
-                          "disjoint": {
-                            "type": "integer",
-                            "minimum": 0
-                          },
-                          "ambiguous": {
-                            "type": "integer",
-                            "minimum": 0
-                          },
-                          "unmapped": {
-                            "type": "integer",
-                            "minimum": 0
+                          {
+                            "type": "null"
                           }
-                        },
-                        "additionalProperties": false
+                        ]
                       },
-                      {
-                        "type": "null"
+                      "multi_partner_loci": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "membership": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "shared",
+                              "disjoint",
+                              "ambiguous",
+                              "unmapped"
+                            ],
+                            "properties": {
+                              "shared": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "disjoint": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "ambiguous": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "unmapped": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "additionalProperties": false
                   }
-                },
-                "additionalProperties": false
-              }
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "additionalProperties": false
+          ]
         },
         "errors": {
           "const": []

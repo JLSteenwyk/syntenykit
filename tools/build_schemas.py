@@ -63,13 +63,25 @@ PARTNER = obj(
     ),
 )
 DATA = {
-    "conservation": obj(
-        **TOTALS,
-        gene=TEXT,
-        sequence=nullable(TEXT),
-        flank=COUNT,
-        partners=array(PARTNER),
-    ),
+    "conservation": {
+        "oneOf": [
+            obj(
+                **TOTALS,
+                flank=COUNT,
+                loci=COUNT,
+                comparisons=COUNT,
+                scored=COUNT,
+                content=CONTENT,
+            ),
+            obj(
+                **TOTALS,
+                gene=TEXT,
+                sequence=nullable(TEXT),
+                flank=COUNT,
+                partners=array(PARTNER),
+            ),
+        ]
+    },
     "stack": TRACKS,
     "neighborhood": TRACKS,
     "network": obj(

@@ -73,6 +73,16 @@ def check(directory: Path) -> None:
                 fixture.with_name("genes.bed"),
             )["partners"]
         ] == [0.8, 0.5]
+        assert (
+            data(
+                "conservation",
+                fixture,
+                "--bed-a",
+                fixture.with_name("genes.bed"),
+                "--all-genes",
+            )["comparisons"]
+            == 10
+        )
         anchors = fixture.with_suffix(".anchors")
         groups = fixture.with_name("Orthogroups.tsv")
         assert data("stats", anchors, "--format", "jcvi")["unknown_blocks"] == 2

@@ -28,7 +28,7 @@ def decimal_limit(token: str) -> Decimal:
 
 
 COMMANDS = {
-    "conservation": "Measure local forward and reverse gene order around a focal pair.",
+    "conservation": "Measure local gene order for one gene or all anchored loci.",
     "stack": "Stack ordered genome tracks with direct anchor ribbons.",
     "neighborhood": "Show a target gene and its anchored partner windows.",
     "validate": "Check block structure and count anchors.",
@@ -93,6 +93,7 @@ GROUPS: OptionMap = {
     ),
 }
 OUTPUTS = {
+    "conservation",
     "stack",
     "neighborhood",
     "filter",
@@ -143,6 +144,11 @@ def options(name: str) -> OptionMap:
             type=int, default=10, help="Number of neighboring genes on each side."
         )
         flags["--bed-b"] = dict(help="Optional separate BED for B.")
+    if name == "conservation":
+        flags["--all-genes"] = dict(
+            action="store_true",
+            help="Score every anchored locus and partner in a TSV. Use instead of --gene.",
+        )
     if name == "stack":
         flags["--track"] = dict(
             action="append",
@@ -273,10 +279,17 @@ def parse(tokens: list[str]) -> argparse.Namespace:
             raise UsageError(
                 "Repeat --track at least twice. Supply labels and colors for every track or omit them."
             )
-    if args.command in ("neighborhood", "conservation") and (
-        not args.gene or args.flank < 0
-    ):
-        raise UsageError("Provide --gene and a nonnegative --flank.")
+    if args.command in ("neighborhood", "conservation"):
+        if args.flank < 0:
+            raise UsageError("Provide a nonnegative --flank.")
+        if args.command == "neighborhood":
+            if not args.gene:
+                raise UsageError("Provide --gene.")
+        else:
+            if (args.gene is not None) == args.all_genes or args.gene == "":
+                raise UsageError("Provide either --gene ID or --all-genes.")
+            if args.output is not None and not args.all_genes:
+                raise UsageError("Use --output with --all-genes.")
     if args.command == "network" and (args.table == "profiles") != (
         args.species_map is not None
     ):
@@ -329,6 +342,13 @@ def examples(name: str) -> list[str]:
     return [
         f"syntenykit {name} results.collinearity.gz{extra}",
         f"syntenykit {name} -{extra} --json < results.collinearity",
+        *(
+            [
+                "syntenykit conservation results.collinearity --bed-a genes.bed --all-genes -o conservation.tsv"
+            ]
+            if name == "conservation"
+            else []
+        ),
         f"syntenykit {name} --schema",
     ]
 
@@ -351,7 +371,7 @@ def describe() -> dict[str, object]:
                 "positionals": ["path", "other"] if name == "compare" else ["path"],
                 "required_flags": {
                     "stack": ["--track", "--bed-a"],
-                    "conservation": ["--gene", "--bed-a"],
+                    "conservation": ["--bed-a"],
                     "neighborhood": ["--gene", "--bed-a"],
                     "annotate": ["--groups"],
                 }.get(name, []),
@@ -361,6 +381,11 @@ def describe() -> dict[str, object]:
                     if "choices" in attrs
                 },
                 "writes_file": name in OUTPUTS,
+                **(
+                    {"exactly_one_of": ["--gene", "--all-genes"]}
+                    if name == "conservation"
+                    else {}
+                ),
                 "flags": {flag: attrs["help"] for flag, attrs in options(name).items()},
                 "examples": examples(name),
             }

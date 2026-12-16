@@ -23,8 +23,8 @@ Block scores, E-values, sequence labels and orientations are unavailable.
 Inspection returns nulls. Filters on unavailable fields give no matches.
 `stats` adds `unknown_blocks` to JSON when positive. Python exposes that
 count as a property. Coordinate plots require a unique BED hit per ID on
-its side. The four upstream [JCVI anchor fixtures](https://github.com/tanghaibao/jcvi/tree/90e3811f7c04293689b52be61be31d379806031e/tests/compara)
-matched independent counts (84 blocks, 1,003 rows in total).
+its side. The five upstream [JCVI anchor fixtures](https://github.com/tanghaibao/jcvi/tree/90e3811f7c04293689b52be61be31d379806031e/tests/compara)
+matched the [JCVI reader](comparison.md) in block boundaries, gene pairs and score tokens (154 blocks, 1,968 rows).
 
 ## SyntenyKIT TSV
 

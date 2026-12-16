@@ -63,3 +63,38 @@ SHA-256 digests of the benchmark inputs
 5e6cb71fe111247ec06ca4af41f4457d9f96e3ab3eed930dc25616379a54cd05  example.collinearity
 04031e37a0e940c9d7a94491dffc9cb1f17d8c91fa3376c9ceb3d0a538fc50bd  example.bed
 ```
+
+## Score every anchored locus
+
+Choose either `--gene ID` or `--all-genes`. For a large comparison, write the
+TSV to a new file and keep the JSON summary on stdout.
+
+```sh
+syntenykit conservation tests/fixtures/two_blocks.collinearity --bed-a tests/fixtures/genes.bed --all-genes --flank 10 --output scores.tsv --json
+```
+
+The fixture has 5 anchor rows, 9 anchored loci and 10 directed comparisons.
+Each distinct partner gets a row in each direction. A self-link gets one row.
+Loci appear in first-seen order, then partners in first-seen order within each
+locus. Repeated anchors do not add comparisons. A shared BED uses side
+`AB`. With separate BEDs, sides `A` and `B` distinguish identical IDs.
+Unanchored neighbors still affect window sizes. Only selected anchors define
+focal loci and supply links.
+
+An empty score means that at least one window has no flanking genes.
+The four membership counts stay blank without a group table. With groups they
+count supporting window rows including the focal pair and repeated rows.
+Without `--output`, stdout contains TSV or, with `--json`, a JSON envelope
+with the TSV in `data.content`. Writing to a file leaves that field null.
+
+```python
+with (data / "two_blocks.collinearity").open(encoding="utf-8") as f:
+    for row in sk.iter_conservation(sk.iter_blocks(f), bed_a=bed, flank=10):
+        print(row.side, row.gene, row.result.partner, row.result.score)
+```
+
+Use `sk.write_conservation(blocks, output, bed_a=bed)` with a writable text
+stream for TSV and a typed summary. Both APIs index the entire selection once.
+Memory grows with BED entries, anchor rows and partner relationships.
+The iterator yields results without collecting the full output table.
+See the [method comparison](comparison.md) for measured runtimes and agreement.
