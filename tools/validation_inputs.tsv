@@ -1,0 +1,8 @@
+name	sha256	url
+pm	62113d7ea5c2f678b2618d5b7a0fc583862e36770e93e85b809de406ab8999a2	https://www.pombase.org/monthly_releases/2026/pombase-2026-04-01/genome_sequence_and_features/gff_format/Schizosaccharomyces_pombe_all_chromosomes.gff3
+jp	4c5d6b5143710f481f246b6b2aab35eada42691364d36dca7e66d9870eda660c	https://www.pombase.org/monthly_releases/2026/pombase-2026-04-01/curated_orthologs/pombe_japonicus_orthologs.txt
+ja.gz	7aa593a6cd0afb1bbc7668fadf4bfc4daaa23946ce74c85dd75dbd6daba5f02b	https://www.japonicusdb.org/data/genome_sequence_and_features/gff3/Schizosaccharomyces_japonicus_all_chromosomes.gff3.gz
+mgi	6682da058a9459a6236a65dd0c99d1f7ac02fa04d1ea0f68f6b2875f6e34457b	https://www.informatics.jax.org/downloads/reports/HOM_MouseHumanSequence.rpt
+hg38.gz	7d87cce75dbc8276f7f8f199d6851e831a2d7060895145cfcef3ca333eb1e611	https://hgdownload.soe.ucsc.edu/goldenPath/hg38/database/ncbiRefSeq.txt.gz
+mm39.gz	6ee9230280a3f9f0c4f4a9be718bcfff840053cb1ef54656bb1f29e532632017	https://hgdownload.soe.ucsc.edu/goldenPath/mm39/database/ncbiRefSeq.txt.gz
+net.gz	951b0c1a0e117234ba1caf6d7dcab50b84a38fdb21ebb7b82ff9db7cc51ef875	https://hgdownload.soe.ucsc.edu/goldenPath/hg38/vsMm39/hg38.mm39.net.gz
