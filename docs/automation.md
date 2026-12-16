@@ -46,7 +46,8 @@ syntenykit validate --schema
 syntenykit stats --schema
 ```
 
-The catalogue and per-command JSON Schemas are available offline. Schema version
+The catalogue lists positional arguments, flags, accepted choices and examples.
+It and all per-command JSON Schemas are available offline. Schema version
 `1` evolves independently of the tool version. JSON mode emits one object
 on stdout. Failures have `ok=false`, `data=null` and one diagnostic with a
 code, message, nullable one-based physical line and nullable block ID.
@@ -81,3 +82,5 @@ if run.returncode:
 
 Run `python -m pytest -q`, `python -m build` and `python tests/check_wheel.py`
 to test, build both archives and exercise an isolated wheel install.
+Regenerate the standalone schemas with `python tools/build_schemas.py` after
+changing a response contract. CI checks the schemas and figures for drift.

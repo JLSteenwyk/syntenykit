@@ -9,6 +9,7 @@ from typing import Iterable, Literal, TextIO
 
 from .blocks import COLUMNS, anchor_fields
 from .model import Anchor, Block, Diagnostic, FormatError, Validation
+from .tsv import fields
 
 GroupFormat = Literal["auto", "orthohmm", "orthofinder"]
 Status = Literal["shared", "disjoint", "ambiguous", "unmapped"]
@@ -76,13 +77,6 @@ def _error(message: str, line: int | None = None) -> FormatError:
     return FormatError(Diagnostic("E_GROUPS", message, line))
 
 
-def _fields(raw: str, line: int) -> list[str]:
-    try:
-        return next(csv.reader([raw], delimiter="\t", strict=True))
-    except csv.Error:
-        raise _error("Malformed membership TSV quoting.", line) from None
-
-
 def read_orthogroups(
     stream: Iterable[str], *, format: GroupFormat = "auto"
 ) -> Orthogroups:
@@ -104,9 +98,14 @@ def read_orthogroups(
                 else "orthohmm"
             )
         if format == "orthofinder":
-            cells = _fields(text, line)
+            cells = fields(text, line, "E_GROUPS")
             if not species:
                 if cells[0] == "Orthogroup":
+                    if cells[-1] == "Total":
+                        raise _error(
+                            "Expected OrthoFinder memberships. This looks like a gene-count table.",
+                            line,
+                        )
                     offset = 1
                 elif cells[:3] == ["HOG", "OG", "Gene Tree Parent Clade"]:
                     offset = 3
@@ -130,7 +129,7 @@ def read_orthogroups(
             group = cells[0]
             pairs: list[tuple[str, str | None]] = [
                 (gene.strip(), name)
-                for name, cell in zip(species, cells[offset:])
+                for name, cell in zip(species, cells[offset:], strict=True)
                 if cell.strip()
                 for gene in cell.split(",")
             ]

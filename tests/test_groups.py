@@ -108,3 +108,16 @@ def test_hierarchical_orthogroups():
     data = "HOG\tOG\tGene Tree Parent Clade\tA\tB\t\nN0.HOG1\tOG1\tn0\ta, b\t\n"
     groups = sk.read_orthogroups(StringIO(data))
     assert groups.memberships["b"] == (sk.Membership("N0.HOG1", "A", 2),)
+
+
+def test_reject_orthofinder_gene_count_table():
+    table = "Orthogroup\tAlpha\tBeta\tTotal\nOG1\t1\t2\t3\n"
+    with pytest.raises(sk.FormatError) as exc:
+        sk.read_orthogroups(StringIO(table))
+    assert exc.value.diagnostic.code == "E_GROUPS" and exc.value.diagnostic.line == 1
+
+
+def test_large_group_cell():
+    names = [f"gene_{i}" for i in range(15000)]
+    groups = sk.read_orthogroups(["Orthogroup\tAlpha\n", "OG1\t" + ", ".join(names)])
+    assert groups.memberships[names[-1]][0].group == "OG1"

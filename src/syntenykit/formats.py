@@ -1,12 +1,12 @@
 """Explicit readers for existing block results. No inference from filenames."""
 
-import csv
 import re
 from typing import Iterable, Iterator, Literal, TextIO
 
 from . import mcscanx
 from .blocks import COLUMNS
 from .model import Anchor, Block, Diagnostic, FormatError, Header, Validation
+from .tsv import fields as tsv_fields
 
 InputFormat = Literal["mcscanx", "jcvi", "tsv"]
 _JCVI_SCORE = re.compile(r"[0-9]+L?")
@@ -163,12 +163,7 @@ def _tsv(stream: Iterable[str]) -> Iterator[Block]:
     for line, raw in enumerate(stream, 1):
         if not raw.strip():
             continue
-        try:
-            fields = next(csv.reader([raw], delimiter="\t", strict=True))
-        except csv.Error:
-            raise FormatError(
-                Diagnostic("E_TSV", "Invalid TSV quoting.", line)
-            ) from None
+        fields = tsv_fields(raw, line, "E_TSV")
         if not found_columns:
             if tuple(fields) != COLUMNS:
                 raise FormatError(

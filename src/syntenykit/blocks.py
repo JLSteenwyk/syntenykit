@@ -124,7 +124,7 @@ COLUMNS = (
 )
 
 
-def anchor_fields(header: Header, anchor: Anchor) -> tuple:
+def anchor_fields(header: Header, anchor: Anchor) -> tuple[str | int | None, ...]:
     return (
         header.block_id,
         header.line,

@@ -2,7 +2,7 @@
 
 import argparse
 from decimal import Decimal, InvalidOperation
-from typing import NoReturn
+from typing import Any, NoReturn
 
 from . import BlockFilter, __version__
 
@@ -37,7 +37,8 @@ COMMANDS = {
     "network": "Write an undirected anchor network, components or species profiles.",
     "compare": "Compare two input files by unordered gene or group pairs.",
 }
-COMMON: dict[str, dict] = {
+OptionMap = dict[str, dict[str, Any]]
+COMMON: OptionMap = {
     "--format": dict(
         choices=["mcscanx", "jcvi", "tsv"],
         default="mcscanx",
@@ -50,7 +51,7 @@ COMMON: dict[str, dict] = {
         action="store_true", help="Print the response JSON Schema and exit."
     ),
 }
-FILTERS: dict[str, dict] = {
+FILTERS: OptionMap = {
     "--block-id": dict(
         type=int, action="append", help="Select a block ID. Repeat for alternatives."
     ),
@@ -71,7 +72,7 @@ FILTERS: dict[str, dict] = {
     "--min-score": dict(type=decimal_limit, help="Minimum block score, inclusive."),
     "--max-e-value": dict(type=decimal_limit, help="Maximum block E-value, inclusive."),
 }
-GROUPS: dict[str, dict] = {
+GROUPS: OptionMap = {
     "--groups": dict(
         metavar="FILE",
         help="OrthoHMM group list or OrthoFinder membership table. Required for annotate.",
@@ -92,8 +93,8 @@ INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionall
 SCHEMA_VERSION = "1"
 
 
-def options(name: str) -> dict:
-    flags: dict[str, dict] = dict(COMMON)
+def options(name: str) -> OptionMap:
+    flags: OptionMap = dict(COMMON)
     if name != "validate":
         flags.update(FILTERS)
     if name == "inspect":
@@ -134,7 +135,7 @@ def options(name: str) -> dict:
         )
     if name in OUTPUTS:
         flags["--output"] = dict(
-            metavar="FILE", help="Write a new file (-o). Default to stdout."
+            metavar="FILE", help="Write a new file (-o). Default to stdout (-)."
         )
     return flags
 
@@ -166,15 +167,18 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         "--describe", action="store_true", help="Print the JSON command catalogue."
     )
     commands = parser.add_subparsers(dest="command")
+    # Requiring both paths on actual comparisons lets argparse accept options
+    # between them. Only offline schema requests have no positional arguments.
+    arity = "?" if "--schema" in tokens else None
     for name, purpose in COMMANDS.items():
         sub = commands.add_parser(
             name, help=purpose, description=purpose, allow_abbrev=False
         )
-        sub.add_argument("path", nargs="?", help=INPUT)
+        sub.add_argument("path", nargs=arity, help=INPUT)
         if name == "compare":
             sub.add_argument(
                 "other",
-                nargs="?",
+                nargs=arity,
                 help="Second result file. The same block filters apply to both inputs.",
             )
         for flag, kwargs in options(name).items():
@@ -189,15 +193,11 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         if len(tokens) != 2:
             raise UsageError("Use --schema alone after the command.")
         return args
-    if args.path is None:
-        raise UsageError("Provide an input path or - for stdin.")
     if args.command == "network" and (args.table == "profiles") != (
         args.species_map is not None
     ):
         raise UsageError("Use --table profiles together with --species-map.")
     if args.command == "compare":
-        if args.other is None:
-            raise UsageError("Provide two result files to compare.")
         if (args.by == "group") != (args.groups is not None):
             raise UsageError("Use --by group together with --groups.")
     if args.command == "annotate" and args.groups is None:
@@ -212,6 +212,10 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         getattr(args, key, None)
         for key in ("path", "other", "bed_a", "bed_b", "groups", "species_map")
     ]
+    if "" in inputs or getattr(args, "output", None) == "":
+        raise UsageError("Input and output paths must be nonempty.")
+    if getattr(args, "output", None) == "-":
+        args.output = None
     if inputs.count("-") > 1:
         raise UsageError("Standard input may be used only once.")
     if args.command == "plot":
@@ -236,7 +240,7 @@ def examples(name: str) -> list[str]:
     ]
 
 
-def describe() -> dict:
+def describe() -> dict[str, object]:
     return {
         "tool_version": __version__,
         "schema_version": SCHEMA_VERSION,
@@ -251,6 +255,14 @@ def describe() -> dict:
             name: {
                 "purpose": purpose,
                 "input": INPUT,
+                "positionals": ["path", "other"] if name == "compare" else ["path"],
+                "required_flags": ["--groups"] if name == "annotate" else [],
+                "choices": {
+                    flag: attrs["choices"]
+                    for flag, attrs in options(name).items()
+                    if "choices" in attrs
+                },
+                "writes_file": name in OUTPUTS,
                 "flags": {flag: attrs["help"] for flag, attrs in options(name).items()},
                 "examples": examples(name),
             }

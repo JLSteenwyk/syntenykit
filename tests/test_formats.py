@@ -109,3 +109,22 @@ def test_quote_roundtrip():
     dest = StringIO()
     sk.export_tsv(blocks, dest)
     assert blocks == list(sk.iter_blocks(StringIO(dest.getvalue()), format="tsv"))
+
+
+def test_long_quoted_tsv_field_roundtrip():
+    import csv
+
+    limit = csv.field_size_limit()
+    gene = 'A."' + "Q" * 150000
+    source = SAMPLE.replace("A.2", gene)
+    blocks = list(sk.iter_blocks(StringIO(source)))
+    dest = StringIO()
+    sk.export_tsv(blocks, dest)
+    assert list(sk.iter_blocks(StringIO(dest.getvalue()), format="tsv")) == blocks
+    assert csv.field_size_limit() == limit
+
+
+def test_invalid_quoting_is_located():
+    with pytest.raises(sk.FormatError) as exc:
+        sk.stats(['"bad\tquote\n'], format="tsv")
+    assert exc.value.diagnostic.code == "E_TSV" and exc.value.diagnostic.line == 1

@@ -91,6 +91,7 @@ membership table, never a count matrix.
   with one `OG0: gene1 gene2` record per line.
 - `orthofinder` accepts [OrthoFinder tables](https://github.com/OrthoFinderLab/OrthoFinder/blob/c2142b862aea0ea8cfad71a32764572e4b086aa6/src/orthofinder/mcl_orthogroups/mcl.py#L145-L172)
   headed by `Orthogroup` followed by species columns with comma-separated IDs.
+  A final `Total` column is reserved for count tables and is rejected.
   For HOG tables starting with `HOG`, `OG`, `Gene Tree Parent Clade`, the HOG
   is the membership key and species begin at column four.
 

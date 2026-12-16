@@ -18,5 +18,11 @@ jobs:
           check-latest: true
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest -q
+      - name: Check generated schemas and example figures
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.10'
+        run: |
+          python tools/build_schemas.py
+          python examples/figures.py
+          git diff --exit-code -- src/syntenykit/schemas examples
       - run: python -m build
       - run: python tests/check_wheel.py

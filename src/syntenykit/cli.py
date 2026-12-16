@@ -11,6 +11,7 @@ from tempfile import SpooledTemporaryFile
 from typing import Iterable, Iterator, Sequence, TextIO, cast
 
 from . import (
+    BedIndex,
     Block,
     Comparison,
     Diagnostic,
@@ -50,7 +51,7 @@ from .io import read_lines, write_output
 
 def _json(
     command: str | None,
-    data: dict | None,
+    data: dict[str, object] | None,
     warnings: tuple[Diagnostic, ...] = (),
     error: Diagnostic | None = None,
 ) -> None:
@@ -69,11 +70,19 @@ def _json(
     )
 
 
-def _data(result: Validation | Comparison) -> dict:
+def _data(result: Validation | Comparison) -> dict[str, object]:
     data = asdict(result)
     if isinstance(result, Stats) and result.unknown_blocks:
         data["unknown_blocks"] = result.unknown_blocks
     return data
+
+
+def _print_text(text: str) -> None:
+    """Keep IDs intact on redirected stdout even under a legacy locale."""
+    if hasattr(sys.stdout, "buffer"):
+        sys.stdout.buffer.write((text + "\n").encode("utf-8"))
+    else:
+        print(text)
 
 
 def _human(result: Validation | Comparison) -> None:
@@ -82,18 +91,18 @@ def _human(result: Validation | Comparison) -> None:
             h = record.header
             label = f"Block {h.block_id} (line {h.line})"
             if h.orientation is None:
-                print(f"{label}  orientation unknown  N={h.n}")
+                _print_text(f"{label}  orientation unknown  N={h.n}")
             else:
-                print(
+                _print_text(
                     f"{label}  {h.sequence_a} & {h.sequence_b}  {h.orientation}  "
                     f"N={h.n}  score={h.score}  e_value={h.e_value}"
                 )
             for anchor in record.anchors or ():
-                print(
+                _print_text(
                     f"  {anchor.index}\t{anchor.gene_a}\t{anchor.gene_b}\t{anchor.value}\tline {anchor.line}"
                 )
     else:
-        print(
+        _print_text(
             ", ".join(
                 f"{key.replace('_', ' ')}={value if value is not None else 'n/a'}"
                 for key, value in _data(result).items()
@@ -131,7 +140,7 @@ def _analyze(
         return annotate(blocks, groups, out)
     if args.command == "plot":
 
-        def load_bed(path):
+        def load_bed(path: str | None) -> BedIndex | None:
             if path is None:
                 return None
             with read_lines(path) as lines:

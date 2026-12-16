@@ -1,4 +1,5 @@
 import gzip
+import os
 import json
 import subprocess
 import sys
@@ -171,3 +172,51 @@ def test_invalid_content(text, code, line):
             function(StringIO(text))
         issue = caught.value.diagnostic
         assert (issue.code, issue.line) == (code, line)
+
+
+def test_unicode_inspection_in_ascii_environment():
+    result = subprocess.run(
+        ["syntenykit", "inspect", "-", "--anchors"],
+        input=SAMPLE.replace("A.1", "α.1").encode(),
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "ascii"},
+    )
+    assert result.returncode == 0 and not result.stderr
+    assert "α.1" in result.stdout.decode("utf-8")
+
+
+def test_usage_and_output_conventions():
+    anchors = FIXTURE.with_suffix(".anchors")
+    assert (
+        invoke("compare", anchors, "--format", "jcvi", anchors, "--json")["data"][
+            "jaccard"
+        ]
+        == 1
+    )
+    assert (
+        invoke("annotate", FIXTURE, "--groups", "", "--json", status=2)["errors"][0][
+            "code"
+        ]
+        == "E_USAGE"
+    )
+    assert invoke("export", FIXTURE, "--json", "-o", "-") == invoke(
+        "export", FIXTURE, "--json"
+    )
+
+
+def test_every_command_reports_invalid_inputs_and_usage():
+    for command in invoke("--describe")["commands"]:
+        extra = {
+            "compare": [FIXTURE],
+            "annotate": ["--groups", FIXTURE.with_name("Orthogroups.tsv")],
+        }.get(command, [])
+        schema = invoke(command, "--schema")
+        validator = jsonschema.Draft202012Validator(schema)
+        for failure in (
+            invoke(command, "--json", status=2),
+            invoke(
+                command, "-", *extra, "--json", stdin=b"## Alignment broken\n", status=1
+            ),
+        ):
+            validator.validate(failure)
+            assert not failure["ok"] and failure["data"] is None

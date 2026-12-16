@@ -10,6 +10,7 @@ from xml.sax.saxutils import escape
 from .model import Diagnostic, FormatError
 from .network import Component, Edge, Network, NetworkSummary, Node
 from .svg import INVALID_XML
+from .tsv import fields as tsv_fields
 
 NetworkTable = Literal["edges", "nodes", "components", "profiles", "graphml"]
 
@@ -21,12 +22,7 @@ def read_species_map(stream: Iterable[str]) -> dict[str, str]:
     for line, raw in enumerate(stream, 1):
         if not raw.strip():
             continue
-        try:
-            row = next(csv.reader([raw], delimiter="\t", strict=True))
-        except csv.Error:
-            raise FormatError(
-                Diagnostic("E_SPECIES", "Malformed species TSV quoting.", line)
-            ) from None
+        row = tsv_fields(raw, line, "E_SPECIES")
         if not header:
             if row != ["gene_id", "species"]:
                 raise FormatError(

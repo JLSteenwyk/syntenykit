@@ -153,3 +153,16 @@ def test_empty_and_invalid_comparisons():
     assert run("compare", "-", "-", status=2).stderr
     assert run("compare", FIXTURE, status=2).stderr
     assert run("network", FIXTURE, "--block-id", "99", "--json").stdout
+
+
+def test_graphml_escapes_opaque_ids_and_retains_support():
+    graph = sk.build_network(blocks(REPEATS.replace("B A", 'α<&" A')))
+    out = StringIO()
+    sk.write_network(graph, out, table="graphml")
+    ns = {"g": "http://graphml.graphdrawing.org/xmlns"}
+    root = ET.fromstring(out.getvalue())
+    genes = [d.text for d in root.findall(".//g:data[@key='gene_id']", ns)]
+    assert 'α<&"' in genes
+    assert (
+        sum(int(d.text) for d in root.findall(".//g:data[@key='anchor_rows']", ns)) == 5
+    )
