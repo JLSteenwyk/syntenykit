@@ -4,3 +4,4 @@ include tools/build_schemas.py
 include tests/fixtures/*.bed
 include examples/figures.py examples/*.svg
 include tests/fixtures/*.anchors
+include tests/fixtures/*.txt tests/fixtures/*.tsv

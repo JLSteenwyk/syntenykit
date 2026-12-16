@@ -18,12 +18,14 @@ from . import (
     Stats,
     Validation,
     __version__,
+    annotate,
     export_tsv,
     filter_blocks,
     inspect_blocks,
     iter_blocks,
     plot,
     read_bed,
+    read_orthogroups,
     summarize,
     validate,
     write_collinearity,
@@ -97,6 +99,17 @@ def _human(result: Validation) -> None:
 def _analyze(
     args: argparse.Namespace, blocks: Iterable[Block], out: TextIO
 ) -> Validation:
+    groups = None
+    if args.command in ("plot", "annotate") and args.groups:
+        with read_lines(args.groups) as lines:
+            membership = read_orthogroups(lines, format=args.groups_format or "auto")
+        try:
+            groups = membership.for_species(args.species_a, args.species_b)
+        except ValueError as exc:
+            raise UsageError(str(exc)) from None
+    if args.command == "annotate":
+        assert groups is not None
+        return annotate(blocks, groups, out)
     if args.command == "plot":
 
         def load_bed(path):
@@ -109,6 +122,7 @@ def _analyze(
             blocks,
             out,
             kind=args.kind,
+            groups=groups,
             bed_a=load_bed(args.bed_a),
             bed_b=load_bed(args.bed_b),
         )

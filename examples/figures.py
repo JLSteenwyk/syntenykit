@@ -14,15 +14,19 @@ DATA = HERE.parent / "tests" / "fixtures"
 def main() -> None:
     with (DATA / "genes.bed").open(encoding="utf-8") as handle:
         bed = sk.read_bed(handle)
-    for kind in ("sizes", "links", "dotplot"):
+    with (DATA / "Orthogroups.tsv").open(encoding="utf-8") as handle:
+        groups = sk.read_orthogroups(handle)
+    for name in ("sizes", "links", "dotplot", "memberships"):
+        kind = "links" if name == "memberships" else name
         with (
             (DATA / "two_blocks.collinearity").open(encoding="utf-8") as stream,
-            (HERE / f"{kind}.svg").open("w", encoding="utf-8", newline="") as output,
+            (HERE / f"{name}.svg").open("w", encoding="utf-8", newline="") as output,
         ):
             sk.plot(
                 sk.iter_blocks(stream),
                 output,
                 kind=kind,
+                groups=groups if name == "memberships" else None,
                 bed_a=None if kind == "sizes" else bed,
             )
 

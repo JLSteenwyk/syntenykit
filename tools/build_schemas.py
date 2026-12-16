@@ -46,6 +46,14 @@ ANCHOR = obj(
     line=POSITIVE, block_id=COUNT, index=COUNT, gene_a=TEXT, gene_b=TEXT, value=TEXT
 )
 DATA = {
+    "annotate": obj(
+        **TOTALS,
+        content=CONTENT,
+        shared=COUNT,
+        ambiguous=COUNT,
+        disjoint=COUNT,
+        unmapped=COUNT,
+    ),
     "plot": obj(
         **TOTALS, kind={"enum": ["sizes", "dotplot", "links"]}, content=CONTENT
     ),

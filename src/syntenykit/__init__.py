@@ -13,12 +13,28 @@ from .blocks import (
     write_collinearity,
 )
 from .formats import InputFormat, iter_blocks, write_jcvi
+from .groups import (
+    AnnotationSummary,
+    Evidence,
+    GroupFormat,
+    Membership,
+    Orthogroups,
+    annotate,
+    read_orthogroups,
+)
 from .model import Anchor, Block, Diagnostic, FormatError, Header, Stats, Validation
 from .plots import PlotSummary, plot
 from .summary import stats, summarize, validate
 
 __version__ = version("syntenykit")
 __all__ = [
+    "AnnotationSummary",
+    "Evidence",
+    "GroupFormat",
+    "Membership",
+    "Orthogroups",
+    "annotate",
+    "read_orthogroups",
     "BedIndex",
     "Interval",
     "read_bed",

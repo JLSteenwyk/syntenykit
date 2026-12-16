@@ -8,11 +8,15 @@ from typing import Iterable, Literal, TextIO
 from xml.etree import ElementTree as ET
 
 from .bed import BedIndex, Interval
+from .groups import Evidence, Membership, Orthogroups
 from .model import Anchor, Block, Validation
 from .svg import BLUE, GOLD, INK, MUTED, ROSE, Canvas, coord, title
 
 Kind = Literal["sizes", "dotplot", "links"]
-COLORS = {"plus": BLUE, "minus": ROSE, "unknown": GOLD}
+ORIENTATION = {"plus": BLUE, "minus": ROSE, "unknown": GOLD}
+MEMBERSHIP = {"shared": BLUE, "disjoint": ROSE, "ambiguous": GOLD, "unmapped": MUTED}
+COLORS = {**ORIENTATION, **MEMBERSHIP}
+DASHES = {"minus": "6 3", "disjoint": "7 3", "ambiguous": "3 2 1 2", "unmapped": "1 3"}
 
 
 @dataclass(frozen=True)
@@ -32,9 +36,25 @@ def _step(span: int, target: int) -> int:
 
 def _marker(c: Canvas, x: float, y: float, key: str, r: float) -> ET.Element:
     color = COLORS[key]
-    if key == "plus":
+    if key == "unmapped":
+        return c.add(
+            "circle",
+            cx=x,
+            cy=y,
+            r=r,
+            stroke=color,
+            stroke_width=max(0.6, r / 3),
+            fill="white",
+        )
+    if key == "ambiguous":
+        return c.add(
+            "path",
+            d=f"M{coord(x)} {coord(y - r * 1.4)}l{coord(r * 1.3)} {coord(r * 2.4)}h{coord(-r * 2.6)}Z",
+            fill=color,
+        )
+    if key in ("plus", "shared"):
         return c.add("circle", cx=x, cy=y, r=r, fill=color)
-    if key == "minus":
+    if key in ("minus", "disjoint"):
         return c.add(
             "path",
             d=f"M{coord(x)} {coord(y - r * 1.3)}l{coord(r * 1.3)} {coord(r * 1.3)} "
@@ -62,8 +82,9 @@ def _legend(c: Canvas, result: PlotSummary, counts: Counter[str]) -> None:
         )
         ET.SubElement(hatch, "rect", width="7", height="7", fill=ROSE)
         ET.SubElement(hatch, "rect", width="2", height="7", fill="white", opacity=".55")
+    by_group = any(key in MEMBERSHIP for key in counts)
     x = 30
-    for key, color in COLORS.items():
+    for key, color in (MEMBERSHIP if by_group else ORIENTATION).items():
         if not counts[key]:
             continue
         if result.kind == "sizes":
@@ -76,14 +97,16 @@ def _legend(c: Canvas, result: PlotSummary, counts: Counter[str]) -> None:
                 d=f"M{x - 7} 24h20",
                 stroke=color,
                 stroke_width=2.5,
-                stroke_dasharray="5 3" if key == "minus" else "none",
+                stroke_dasharray=DASHES.get(key, "none"),
             )
         label = f"{key.capitalize()} ({counts[key]:,})"
         c.text(x + 19, 29, label, "start", font_size=13)
-        x += max(118, len(label) * 9 + 32)
+        x += 170 if by_group else max(118, len(label) * 9 + 32)
+    c.line(24, 45, 696, 45, opacity=0.3)
+    if by_group:
+        return
     totals = f"{result.blocks:,} block{'s' if result.blocks != 1 else ''}  /  {result.anchor_rows:,} anchor{'s' if result.anchor_rows != 1 else ''}"
     c.text(695, 29, totals, "end", font_weight="bold", font_size=13)
-    c.line(24, 45, 696, 45, opacity=0.3)
 
 
 def _sizes(blocks: Iterable[Block]) -> tuple[PlotSummary, Canvas]:
@@ -138,7 +161,7 @@ def _sizes(blocks: Iterable[Block]) -> tuple[PlotSummary, Canvas]:
         label = str(lower) if lower == upper else f"{lower}–{upper}"
         c.text(x, 323, label)
         y = float(base)
-        for key in COLORS:
+        for key in ORIENTATION:
             if bucket[key]:
                 height = scale * bucket[key]
                 y -= height
@@ -164,6 +187,11 @@ class _Point:
     a: Interval
     b: Interval
     orientation: str
+    evidence: Evidence | None
+
+    @property
+    def key(self) -> str:
+        return self.evidence.status if self.evidence else self.orientation
 
 
 @dataclass(frozen=True)
@@ -278,7 +306,7 @@ def _dotplot(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) 
     for point in points:
         x = left + _position(xtrack, point.a)
         y = base - _position(ytrack, point.b)
-        node = _marker(c, x, y, point.orientation, r)
+        node = _marker(c, x, y, point.key, r)
         node.set("data-x", coord(x))
         node.set("data-y", coord(y))
         _identify(node, point)
@@ -288,10 +316,24 @@ def _identify(node: ET.Element, point: _Point) -> None:
     a = point.anchor
     node.set("data-block", str(a.block_id))
     node.set("data-row", str(a.index))
-    title(
-        node,
-        f"Block {a.block_id} · {point.orientation} · {a.gene_a} ({point.a.sequence}:{point.a.midpoint:g}) ↔ {a.gene_b} ({point.b.sequence}:{point.b.midpoint:g})",
+    label = (
+        f"Block {a.block_id} · {point.orientation} · "
+        f"{a.gene_a} ({point.a.sequence}:{point.a.midpoint:g}) ↔ "
+        f"{a.gene_b} ({point.b.sequence}:{point.b.midpoint:g})"
     )
+    if point.evidence:
+
+        def names(hits: tuple[Membership, ...]) -> str:
+            return (
+                ", ".join(
+                    m.group + (f" [{m.species}]" if m.species else "") for m in hits
+                )
+                or "–"
+            )
+
+        node.set("data-status", point.key)
+        label += f" · {point.key} · A {names(point.evidence.memberships_a)} · B {names(point.evidence.memberships_b)}"
+    title(node, label)
 
 
 def _links(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) -> None:
@@ -305,10 +347,10 @@ def _links(c: Canvas, points: list[_Point], bed_a: BedIndex, bed_b: BedIndex) ->
             "path",
             d=f"M{xa} {top} C{xa} 242 {xb} 222 {xb} {base}",
             fill="none",
-            stroke=COLORS[p.orientation],
+            stroke=COLORS[p.key],
             stroke_opacity=opacity,
             stroke_width=2 if len(points) < 150 else 1,
-            stroke_dasharray="6 3" if p.orientation == "minus" else "none",
+            stroke_dasharray=DASHES.get(p.key, "none"),
         )
         _identify(curve, p)
     for col, track, y, sign in (("A", a, top, -1), ("B", b, base, 1)):
@@ -366,36 +408,51 @@ def plot(
     kind: Kind = "sizes",
     bed_a: BedIndex | None = None,
     bed_b: BedIndex | None = None,
+    groups: Orthogroups | None = None,
 ) -> PlotSummary:
     """Write an SVG figure. BED midpoints are required for links and dot plots."""
     if kind == "sizes":
-        if bed_a is not None or bed_b is not None:
-            raise ValueError("The sizes plot does not use BED intervals.")
+        if bed_a is not None or bed_b is not None or groups is not None:
+            raise ValueError(
+                "The sizes plot does not use BED intervals or memberships."
+            )
         summary, figure = _sizes(blocks)
     elif kind in ("links", "dotplot"):
         if bed_a is None:
             raise ValueError("Coordinate plots require --bed-a.")
         bed_b = bed_b or bed_a
         points = []
+        block_count = 0
         counts: Counter[str] = Counter()
         for block in blocks:
             h = block.header
             key = h.orientation or "unknown"
-            counts[key] += 1
+            block_count += 1
+            if groups is None:
+                counts[key] += 1
             for anchor in block.anchors:
+                evidence = groups.evidence(anchor) if groups is not None else None
+                if evidence:
+                    counts[evidence.status] += 1
                 points.append(
                     _Point(
                         anchor,
                         bed_a.lookup(anchor.gene_a, h.sequence_a, anchor),
                         bed_b.lookup(anchor.gene_b, h.sequence_b, anchor),
                         key,
+                        evidence,
                     )
                 )
-        summary = PlotSummary(sum(counts.values()), len(points), kind)
+        summary = PlotSummary(block_count, len(points), kind)
         figure = Canvas(
             620 if kind == "dotplot" else 420,
             "Anchor dot plot" if kind == "dotplot" else "Synteny links",
-            "Each mark connects two BED midpoints. Each sequence runs from zero to its last annotated end. Legend counts are blocks by relative orientation.",
+            "Each mark connects two BED midpoints. Each sequence runs from zero to its last annotated end. "
+            + (
+                "Legend counts are anchors by orthogroup membership."
+                if groups
+                else "Legend counts are blocks by relative orientation."
+            ),
         )
         _legend(figure, summary, counts)
         if points:

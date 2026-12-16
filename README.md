@@ -22,7 +22,7 @@ Validation reports 2 blocks and 5 anchor rows. The full statistics for the
 ```json
 {
   "schema_version": "1",
-  "tool_version": "0.4.0",
+  "tool_version": "0.5.0",
   "command": "stats",
   "ok": true,
   "data": {
@@ -106,6 +106,47 @@ the standard library. Colors follow the contrast_three and cividis_eight
 palettes in pypubfigs, the Python implementation of
 [ggpubfigs (Steenwyk & Rokas, 2021)](https://doi.org/10.1128/MRA.00871-21).
 Coordinate plots store the BED indices and one mark per selected anchor.
+
+## Orthogroup membership
+
+```sh
+syntenykit annotate tests/fixtures/two_blocks.collinearity --groups tests/fixtures/orthohmm_orthogroups.txt -o evidence.tsv
+syntenykit plot tests/fixtures/two_blocks.collinearity --kind links --bed-a tests/fixtures/genes.bed --groups tests/fixtures/Orthogroups.tsv -o membership.svg
+```
+
+![Membership evidence for each synthetic anchor](examples/memberships.svg)
+
+`annotate` keeps each anchor once and appends four TSV columns. Parse the table
+with a tab-delimited CSV reader, then decode `memberships_a`, `memberships_b`
+and `shared_groups` as JSON arrays. Each membership includes its group ID,
+species column (or null) and input line. `status` follows these rules in order.
+
+| Status | Evidence |
+| --- | --- |
+| ambiguous | Either ID has multiple candidate memberships, even within one group |
+| unmapped | One or both IDs have no membership |
+| shared | Each ID has one membership and the groups agree |
+| disjoint | Each ID has one membership and the groups differ |
+
+Shared membership alone cannot establish pairwise orthology. Exact IDs
+can recur across species. Use `--species-a Alpha --species-b Beta` to restrict
+the example to known columns. That resolves both ambiguous rows involving
+`A.2`. With `--groups`, link and dot plot legends count **anchors by membership
+status**. Hover over an anchor to inspect its candidates and orientation.
+
+`--groups-format auto` recognizes the following membership files. Use a
+membership table, never a count matrix.
+
+- `orthohmm` accepts [OrthoHMM group lists](https://github.com/JLSteenwyk/orthohmm/blob/0525f8275fa8aaed4f59e3ca60bac0ed1cf548d7/tests/expected/orthohmm_orthogroups.txt)
+  with one `OG0: gene1 gene2` record per line.
+- `orthofinder` accepts [OrthoFinder tables](https://github.com/OrthoFinderLab/OrthoFinder/blob/c2142b862aea0ea8cfad71a32764572e4b086aa6/src/orthofinder/mcl_orthogroups/mcl.py#L145-L172)
+  headed by `Orthogroup` followed by species columns with comma-separated IDs.
+  For HOG tables starting with `HOG`, `OG`, `Gene Tree Parent Clade`, the HOG
+  is the membership key and species begin at column four.
+
+Python provides `read_orthogroups(stream)`, `groups.for_species(a, b)`,
+`groups.evidence(anchor)` and `annotate(blocks, groups, output)`. The index
+stores all memberships. IDs are never split on periods or matched by prefix.
 
 ## Formats
 

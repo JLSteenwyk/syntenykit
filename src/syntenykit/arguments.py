@@ -27,6 +27,7 @@ def decimal_limit(token: str) -> Decimal:
 
 
 COMMANDS = {
+    "annotate": "Join anchors to OrthoHMM or OrthoFinder memberships and report all candidates in TSV.",
     "plot": "Draw a block-size distribution, anchor dot plot or synteny links as SVG.",
     "validate": "Check block structure and count anchors.",
     "stats": "Summarize blocks, orientations and gene IDs.",
@@ -68,7 +69,23 @@ FILTERS: dict[str, dict] = {
     "--min-score": dict(type=decimal_limit, help="Minimum block score, inclusive."),
     "--max-e-value": dict(type=decimal_limit, help="Maximum block E-value, inclusive."),
 }
-OUTPUTS = {"filter", "export", "plot"}
+GROUPS: dict[str, dict] = {
+    "--groups": dict(
+        metavar="FILE",
+        help="OrthoHMM group list or OrthoFinder membership table. Required for annotate.",
+    ),
+    "--groups-format": dict(
+        choices=["auto", "orthohmm", "orthofinder"],
+        help="Membership dialect. Default auto.",
+    ),
+    "--species-a": dict(
+        metavar="NAME", help="Restrict A membership hits to an OrthoFinder column."
+    ),
+    "--species-b": dict(
+        metavar="NAME", help="Restrict B membership hits to an OrthoFinder column."
+    ),
+}
+OUTPUTS = {"filter", "export", "plot", "annotate"}
 INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionally gzip, or - for plain stdin"
 SCHEMA_VERSION = "1"
 
@@ -79,6 +96,8 @@ def options(name: str) -> dict:
         flags.update(FILTERS)
     if name == "inspect":
         flags["--anchors"] = dict(action="store_true", help="Include all anchor rows.")
+    if name in ("plot", "annotate"):
+        flags.update(GROUPS)
     if name == "plot":
         flags["--kind"] = dict(
             choices=["sizes", "dotplot", "links"],
@@ -142,16 +161,37 @@ def parse(tokens: list[str]) -> argparse.Namespace:
     if args.schema:
         if len(tokens) != 2:
             raise UsageError("Use --schema alone after the command.")
-    elif args.path is None:
+        return args
+    if args.path is None:
         raise UsageError("Provide an input path or - for stdin.")
-    if not args.schema and args.command == "plot":
+    if args.command == "annotate" and args.groups is None:
+        raise UsageError("Provide a membership table with --groups.")
+    if (
+        args.command in ("plot", "annotate")
+        and not args.groups
+        and (args.species_a or args.species_b or args.groups_format)
+    ):
+        raise UsageError("Membership options require --groups.")
+    inputs = [getattr(args, key, None) for key in ("path", "bed_a", "bed_b", "groups")]
+    if inputs.count("-") > 1:
+        raise UsageError("Standard input may be used only once.")
+    if args.command == "plot":
+        if args.kind == "sizes" and args.groups:
+            raise UsageError("Use --kind links or dotplot with --groups.")
         if args.kind == "sizes" and (args.bed_a or args.bed_b):
             raise UsageError("Use --kind links or dotplot with BED coordinates.")
         if args.kind != "sizes" and not args.bed_a:
             raise UsageError("Coordinate plots require --bed-a.")
-        if [args.path, args.bed_a, args.bed_b].count("-") > 1:
-            raise UsageError("Standard input may be used only once.")
     return args
+
+
+def examples(name: str) -> list[str]:
+    extra = " --groups Orthogroups.tsv" if name == "annotate" else ""
+    return [
+        f"syntenykit {name} results.collinearity.gz{extra}",
+        f"syntenykit {name} -{extra} --json < results.collinearity",
+        f"syntenykit {name} --schema",
+    ]
 
 
 def describe() -> dict:
@@ -170,11 +210,7 @@ def describe() -> dict:
                 "purpose": purpose,
                 "input": INPUT,
                 "flags": {flag: attrs["help"] for flag, attrs in options(name).items()},
-                "examples": [
-                    f"syntenykit {name} results.collinearity.gz",
-                    f"syntenykit {name} - --json < results.collinearity",
-                    f"syntenykit {name} --schema",
-                ],
+                "examples": examples(name),
             }
             for name, purpose in COMMANDS.items()
         },

@@ -63,6 +63,19 @@ def check(directory: Path) -> None:
             )["data"]["unknown_blocks"]
             == 2
         )
+        assert (
+            json.loads(
+                run(
+                    *prefix,
+                    "annotate",
+                    fixture,
+                    "--groups",
+                    fixture.with_name("Orthogroups.tsv"),
+                    "--json",
+                )
+            )["data"]["ambiguous"]
+            == 2
+        )
         for command in ("validate", "stats"):
             response = json.loads(run(*prefix, command, fixture, "--json"))
             expected = {"blocks": 2, "anchor_rows": 5}
