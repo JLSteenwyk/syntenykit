@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "syntenykit"
+version = "0.1.0"
+readme = "README.md"
+description = "Validate MCScanX collinearity files and report block and anchor statistics offline with JSON diagnostics and schemas."
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dev = ["pytest", "jsonschema>=4.18", "build"]
+
+[project.scripts]
+syntenykit = "syntenykit.cli:main"
+
+[project.urls]
+Repository = "https://github.com/JLSteenwyk/syntenykit"
+
+[tool.setuptools.package-data]
+syntenykit = ["schemas/*.json", "py.typed"]

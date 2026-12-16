@@ -1,0 +1,2 @@
+include tests/fixtures/*.collinearity
+include tests/*.py

@@ -1,0 +1,9 @@
+############### Parameters ###############
+# MATCH_SIZE: 2
+## Alignment 0: score=120.0 e_value=1e-20 N=3 aa1&bb1 plus
+  0-  0:	A.1	B.1	1e-30
+  0-  1:	A.2	B.2	0
+  0-  2:	A.3	B.3	4e-12
+## Alignment 1: score=85.0 e_value=2e-09 N=2 aa1&bb2 minus
+  1-  0:	A.2	C.8	1e-15
+  1-  1:	A.4	C.7	3e-08
