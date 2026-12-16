@@ -35,12 +35,12 @@ CONTENT = {"type": ["string", "null"]}
 HEADER = obj(
     line=POSITIVE,
     block_id=COUNT,
-    score=TEXT,
-    e_value=TEXT,
+    score=nullable(TEXT),
+    e_value=nullable(TEXT),
     n=POSITIVE,
-    sequence_a=TEXT,
-    sequence_b=TEXT,
-    orientation={"enum": ["plus", "minus"]},
+    sequence_a=nullable(TEXT),
+    sequence_b=nullable(TEXT),
+    orientation={"enum": ["plus", "minus", None]},
 )
 ANCHOR = obj(
     line=POSITIVE, block_id=COUNT, index=COUNT, gene_a=TEXT, gene_b=TEXT, value=TEXT
@@ -65,6 +65,9 @@ DATA = {
     "filter": obj(**TOTALS, content=CONTENT),
     "export": obj(**TOTALS, content=CONTENT),
 }
+
+
+DATA["stats"]["properties"]["unknown_blocks"] = POSITIVE
 
 
 def response(command, data):

@@ -15,7 +15,9 @@ class BlockFilter:
     block_ids: tuple[int, ...] = ()
     sequences: tuple[str, ...] = ()
     genes: tuple[str, ...] = ()
-    orientation: Literal["plus", "minus"] | None = None
+    sequence_a: str | None = None
+    sequence_b: str | None = None
+    orientation: Literal["plus", "minus", "unknown"] | None = None
     min_anchors: int = 1
     max_anchors: int | None = None
     min_score: Decimal | None = None
@@ -33,14 +35,18 @@ class BlockFilter:
             for v in (self.min_score, self.max_e_value)
         ):
             raise ValueError("Score and E-value limits must be finite.")
-        if self.orientation not in (None, "plus", "minus"):
-            raise ValueError("Expected plus or minus.")
+        if self.orientation not in (None, "plus", "minus", "unknown"):
+            raise ValueError("Expected plus, minus or unknown.")
 
     def matches(self, block: Block) -> bool:
         h = block.header
         if self.block_ids and h.block_id not in self.block_ids:
             return False
-        if self.orientation and h.orientation != self.orientation:
+        if self.sequence_a is not None and self.sequence_a != h.sequence_a:
+            return False
+        if self.sequence_b is not None and self.sequence_b != h.sequence_b:
+            return False
+        if self.orientation and (h.orientation or "unknown") != self.orientation:
             return False
         if (
             self.sequences
@@ -53,9 +59,13 @@ class BlockFilter:
         ):
             return False
         try:
-            if self.min_score is not None and Decimal(h.score) < self.min_score:
+            if self.min_score is not None and (
+                h.score is None or Decimal(h.score) < self.min_score
+            ):
                 return False
-            if self.max_e_value is not None and Decimal(h.e_value) > self.max_e_value:
+            if self.max_e_value is not None and (
+                h.e_value is None or Decimal(h.e_value) > self.max_e_value
+            ):
                 return False
         except InvalidOperation:
             raise FormatError(
@@ -149,6 +159,12 @@ def write_collinearity(blocks: Iterable[Block], output: TextIO) -> Validation:
     count = rows = 0
     for block in blocks:
         h = block.header
+        if h.orientation is None:
+            raise FormatError(
+                Diagnostic(
+                    "E_FORMAT", "MCScanX metadata unavailable.", h.line, h.block_id
+                )
+            )
         output.write(
             f"## Alignment {h.block_id}: score={h.score} e_value={h.e_value} "
             f"N={h.n} {h.sequence_a}&{h.sequence_b} {h.orientation}\n"

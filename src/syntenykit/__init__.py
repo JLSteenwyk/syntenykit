@@ -12,7 +12,7 @@ from .blocks import (
     inspect_blocks,
     write_collinearity,
 )
-from .mcscanx import iter_blocks
+from .formats import InputFormat, iter_blocks, write_jcvi
 from .model import Anchor, Block, Diagnostic, FormatError, Header, Stats, Validation
 from .plots import PlotSummary, plot
 from .summary import stats, summarize, validate
@@ -32,6 +32,8 @@ __all__ = [
     "Stats",
     "Validation",
     "iter_blocks",
+    "InputFormat",
+    "write_jcvi",
     "stats",
     "validate",
     "summarize",

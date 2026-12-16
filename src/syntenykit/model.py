@@ -22,12 +22,12 @@ class FormatError(ValueError):
 class Header:
     line: int
     block_id: int
-    score: str
-    e_value: str
+    score: str | None
+    e_value: str | None
     n: int
-    sequence_a: str
-    sequence_b: str
-    orientation: Literal["plus", "minus"]
+    sequence_a: str | None
+    sequence_b: str | None
+    orientation: Literal["plus", "minus"] | None
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,7 @@ class Validation:
     def warnings(self) -> tuple[Diagnostic, ...]:
         if self.blocks:
             return ()
-        return (Diagnostic("W_NO_BLOCKS", "Parameters found but no alignment blocks."),)
+        return (Diagnostic("W_NO_BLOCKS", "No alignment blocks."),)
 
 
 @dataclass(frozen=True)
@@ -66,3 +66,7 @@ class Stats(Validation):
     min_anchors: int | None
     max_anchors: int | None
     mean_anchors: float | None
+
+    @property
+    def unknown_blocks(self) -> int:
+        return self.blocks - self.plus_blocks - self.minus_blocks

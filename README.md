@@ -1,6 +1,6 @@
 # SyntenyKIT
 
-Inspect, validate and export existing MCScanX results offline with Python 3.10+.
+Work with existing MCScanX and JCVI synteny results offline with Python 3.10+.
 Both entry points use the same standard-library reader. No MCScanX installation is required.
 
 ## Try it from the checkout
@@ -22,7 +22,7 @@ Validation reports 2 blocks and 5 anchor rows. The full statistics for the
 ```json
 {
   "schema_version": "1",
-  "tool_version": "0.3.0",
+  "tool_version": "0.4.0",
   "command": "stats",
   "ok": true,
   "data": {
@@ -60,7 +60,8 @@ syntenykit export subset.collinearity -o anchors.tsv
 All commands except `validate` accept whole-block filters. Repeating
 `--block-id`, `--gene` or `--sequence` selects alternatives within each flag.
 Different flags must all match. Gene and sequence matching is case-sensitive
-on either side. `--orientation` takes `plus` or `minus`. Limits on `--min-anchors`,
+on either side. Use `--sequence-a` and `--sequence-b` for an ordered pair.
+`--orientation` takes `plus`, `minus` or `unknown`. Limits on `--min-anchors`,
 `--max-anchors`, `--min-score` and `--max-e-value` are inclusive. A gene match
 keeps every row of its block. Use `inspect --anchors` to include those rows.
 
@@ -106,7 +107,44 @@ palettes in pypubfigs, the Python implementation of
 [ggpubfigs (Steenwyk & Rokas, 2021)](https://doi.org/10.1128/MRA.00871-21).
 Coordinate plots store the BED indices and one mark per selected anchor.
 
-## Input and compatibility
+## Formats
+
+Choose an input dialect explicitly. All commands default to `--format mcscanx`.
+Python accepts `format="jcvi"` or `format="tsv"` on `iter_blocks`, `validate` and
+`stats`. All accept plain text. The CLI also accepts gzip files and plain stdin.
+
+```sh
+syntenykit inspect tests/fixtures/two_blocks.anchors --format jcvi --anchors
+syntenykit export tests/fixtures/two_blocks.anchors --format jcvi | syntenykit stats - --format tsv
+```
+
+### JCVI anchors
+
+`--format jcvi` reads the [JCVI AnchorFile writer's dialect](https://github.com/tanghaibao/jcvi/blob/90e3811f7c04293689b52be61be31d379806031e/src/jcvi/compara/base.py#L87-L98).
+Each block begins with a standalone `###` followed by one or more rows of
+two gene IDs and an integer score, optionally suffixed with `L` for lifted
+anchors. Empty blocks fail. With no declared count, a missing final row
+in a nonempty block is undetectable. Observed counts supply N. Block and
+row indices start at zero in file order and are regenerated on reading a
+filtered JCVI file. Use TSV to preserve them.
+
+Block scores, E-values, sequence labels and orientations are unavailable.
+Inspection returns nulls. Filters on unavailable fields give no matches.
+`stats` adds `unknown_blocks` to JSON when positive. Python exposes that
+count as a property. Coordinate plots require a unique BED hit per ID on
+its side. The four upstream [JCVI anchor fixtures](https://github.com/tanghaibao/jcvi/tree/90e3811f7c04293689b52be61be31d379806031e/tests/compara)
+matched independent counts (84 blocks, 1,003 rows in total).
+
+### SyntenyKIT TSV
+
+`--format tsv` reopens the exact 13-column `export` table. Blocks must be
+contiguous and have identical header fields on every row. Empty metadata
+fields represent unknown JCVI values. Format errors refer to physical
+TSV lines. Parsed records retain the original header and anchor line numbers.
+A header alone is a valid zero-block table. Use `filter` to keep the
+input format. The toolkit never fabricates MCScanX metadata from JCVI.
+
+### MCScanX collinearity
 
 ```sh
 syntenykit validate "my results.collinearity.gz"

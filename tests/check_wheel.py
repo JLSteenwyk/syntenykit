@@ -50,6 +50,19 @@ def check(directory: Path) -> None:
             b"## Alignment 1"
         )
         assert len(run(*prefix, "export", fixture).splitlines()) == 6
+        assert (
+            json.loads(
+                run(
+                    *prefix,
+                    "stats",
+                    fixture.with_suffix(".anchors"),
+                    "--format",
+                    "jcvi",
+                    "--json",
+                )
+            )["data"]["unknown_blocks"]
+            == 2
+        )
         for command in ("validate", "stats"):
             response = json.loads(run(*prefix, command, fixture, "--json"))
             expected = {"blocks": 2, "anchor_rows": 5}

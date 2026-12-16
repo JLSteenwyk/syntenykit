@@ -15,6 +15,7 @@ from . import (
     Diagnostic,
     FormatError,
     Inspection,
+    Stats,
     Validation,
     __version__,
     export_tsv,
@@ -26,6 +27,7 @@ from . import (
     summarize,
     validate,
     write_collinearity,
+    write_jcvi,
 )
 from .arguments import (
     COMMANDS,
@@ -60,14 +62,25 @@ def _json(
     )
 
 
+def _data(result: Validation) -> dict:
+    data = asdict(result)
+    if isinstance(result, Stats) and result.unknown_blocks:
+        data["unknown_blocks"] = result.unknown_blocks
+    return data
+
+
 def _human(result: Validation) -> None:
     if isinstance(result, Inspection):
         for record in result.records:
             h = record.header
-            print(
-                f"Block {h.block_id} (line {h.line})  {h.sequence_a} & {h.sequence_b}  "
-                f"{h.orientation}  N={h.n}  score={h.score}  e_value={h.e_value}"
-            )
+            label = f"Block {h.block_id} (line {h.line})"
+            if h.orientation is None:
+                print(f"{label}  orientation unknown  N={h.n}")
+            else:
+                print(
+                    f"{label}  {h.sequence_a} & {h.sequence_b}  {h.orientation}  "
+                    f"N={h.n}  score={h.score}  e_value={h.e_value}"
+                )
             for anchor in record.anchors or ():
                 print(
                     f"  {anchor.index}\t{anchor.gene_a}\t{anchor.gene_b}\t{anchor.value}\tline {anchor.line}"
@@ -76,7 +89,7 @@ def _human(result: Validation) -> None:
         print(
             ", ".join(
                 f"{key.replace('_', ' ')}={value if value is not None else 'n/a'}"
-                for key, value in asdict(result).items()
+                for key, value in _data(result).items()
             )
         )
 
@@ -106,6 +119,10 @@ def _analyze(
     if args.command == "export":
         return export_tsv(blocks, out)
     if args.command == "filter":
+        if args.format == "tsv":
+            return export_tsv(blocks, out)
+        if args.format == "jcvi":
+            return write_jcvi(blocks, out)
         return write_collinearity(blocks, out)
     raise AssertionError(args.command)
 
@@ -115,21 +132,21 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
 
     def source(lines: Iterable[str]) -> Iterator[Block]:
         nonlocal seen
-        for block in iter_blocks(lines):
+        for block in iter_blocks(lines, format=args.format):
             seen = True
             yield block
 
     selected = criteria(args) if args.command != "validate" else None
     with read_lines(args.path) as lines:
         if selected is None:
-            result = validate(lines)
+            result = validate(lines, format=args.format)
         else:
             result = _analyze(args, filter_blocks(source(lines), selected), staged)
     warnings = result.warnings
     if seen and not result.blocks:
         warnings = (Diagnostic("W_NO_MATCHES", "No blocks matched the filters."),)
 
-    data = asdict(result) if args.json else {}
+    data = _data(result) if args.json else {}
     artifact = args.command in OUTPUTS
     if artifact:
         has_output = staged.tell() != 0

@@ -5,22 +5,24 @@ from typing import Iterable, Iterator, Literal, cast
 
 from .model import Anchor, Block, Diagnostic, FormatError, Header
 
-_NUMBER = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+NUMBER = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
 _HEADER = re.compile(
-    rf"##\s*Alignment\s+([0-9]+)\s*:\s*score\s*=\s*({_NUMBER})"
-    rf"\s+e_value\s*=\s*({_NUMBER})\s+N\s*=\s*([0-9]+)"
+    rf"##\s*Alignment\s+([0-9]+)\s*:\s*score\s*=\s*({NUMBER})"
+    rf"\s+e_value\s*=\s*({NUMBER})\s+N\s*=\s*([0-9]+)"
     r"\s+([^&\s]+)\s*&\s*([^&\s]+)\s+(plus|minus)"
 )
-_ROW = re.compile(rf"([0-9]+)\s*-\s*([0-9]+)\s*:\s*(\S+)\s+(\S+)\s+({_NUMBER})")
+_ROW = re.compile(rf"([0-9]+)\s*-\s*([0-9]+)\s*:\s*(\S+)\s+(\S+)\s+({NUMBER})")
 
 
-def _finish(header: Header, rows: dict[int, Anchor]) -> Block:
+def finish_block(
+    header: Header, rows: dict[int, Anchor], *, line: int | None = None
+) -> Block:
     if len(rows) != header.n:
         raise FormatError(
             Diagnostic(
                 "E_ANCHOR_COUNT",
                 f"Block {header.block_id} declares {header.n} anchors but contains {len(rows)}.",
-                header.line,
+                line or header.line,
                 header.block_id,
             )
         )
@@ -39,7 +41,7 @@ def iter_blocks(stream: Iterable[str]) -> Iterator[Block]:
             continue
         if re.match(r"##\s*Alignment", text):
             if header:
-                yield _finish(header, rows)
+                yield finish_block(header, rows)
                 rows.clear()
             match = _HEADER.fullmatch(text)
             if not match:
@@ -104,7 +106,7 @@ def iter_blocks(stream: Iterable[str]) -> Iterator[Block]:
                 )
             rows[row] = Anchor(line, block_id, row, a, b, value)
     if header:
-        yield _finish(header, rows)
+        yield finish_block(header, rows)
     elif not match_size:
         raise FormatError(
             Diagnostic("E_EMPTY", "No alignment or recognizable parameters section.")

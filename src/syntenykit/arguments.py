@@ -34,7 +34,12 @@ COMMANDS = {
     "filter": "Extract complete matching blocks in the input format.",
     "export": "Export one TSV row per anchor, including source lines and header fields.",
 }
-COMMON = {
+COMMON: dict[str, dict] = {
+    "--format": dict(
+        choices=["mcscanx", "jcvi", "tsv"],
+        default="mcscanx",
+        help="Input format. Default mcscanx. Use jcvi for .anchors and tsv for SyntenyKIT exports.",
+    ),
     "--json": dict(
         action="store_true", help="Print one JSON response, including on failure."
     ),
@@ -53,8 +58,10 @@ FILTERS: dict[str, dict] = {
     "--sequence": dict(
         action="append", help="Match a sequence label on either side. Repeatable."
     ),
+    "--sequence-a": dict(help="Require this sequence on side A."),
+    "--sequence-b": dict(help="Require this sequence on side B."),
     "--orientation": dict(
-        choices=["plus", "minus"], help="Match relative block orientation."
+        choices=["plus", "minus", "unknown"], help="Match relative block orientation."
     ),
     "--min-anchors": dict(type=int, default=1, help="Minimum anchor count, inclusive."),
     "--max-anchors": dict(type=int, help="Maximum anchor count, inclusive."),
@@ -62,7 +69,7 @@ FILTERS: dict[str, dict] = {
     "--max-e-value": dict(type=decimal_limit, help="Maximum block E-value, inclusive."),
 }
 OUTPUTS = {"filter", "export", "plot"}
-INPUT = "UTF-8 MCScanX .collinearity file, gzip file, or - for uncompressed stdin"
+INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionally gzip, or - for plain stdin"
 SCHEMA_VERSION = "1"
 
 
@@ -99,6 +106,8 @@ def criteria(args: argparse.Namespace) -> BlockFilter:
             sequences=tuple(args.sequence or ()),
             genes=tuple(args.gene or ()),
             orientation=args.orientation,
+            sequence_a=args.sequence_a,
+            sequence_b=args.sequence_b,
             min_anchors=args.min_anchors,
             max_anchors=args.max_anchors,
             min_score=args.min_score,
