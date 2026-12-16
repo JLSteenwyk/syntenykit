@@ -5,6 +5,7 @@ from importlib.metadata import version
 from .boundaries import breakpoints, write_boundaries, Breakpoints, Boundary, Scan, Link
 from .boundary_plots import boundary_map, detail as boundary_detail
 from .landscape import landscape, Landscape
+from .benchmark import Benchmark, BenchmarkKind, benchmark
 from .bed import BedIndex, Interval, read_bed
 from .blocks import (
     BlockFilter,
@@ -34,6 +35,16 @@ from .groups import (
     annotate,
     read_orthogroups,
 )
+from .multi_plots import heatmap, neighborhood_plot, null_plot, contrast_map
+from .multi import (
+    Panel,
+    Cell,
+    Profile,
+    MultiResult,
+    MultiSummary,
+    multispecies,
+    write_multispecies,
+)
 from .model import Anchor, Block, Diagnostic, FormatError, Header, Stats, Validation
 from .network import Component, Edge, Network, NetworkSummary, Node, build_network
 from .network_io import NetworkTable, read_species_map, write_network
@@ -45,6 +56,20 @@ from .tracks import Track, TrackSummary, neighborhood, stack
 
 __version__ = version("syntenykit")
 __all__ = [
+    "Benchmark",
+    "BenchmarkKind",
+    "benchmark",
+    "heatmap",
+    "neighborhood_plot",
+    "null_plot",
+    "contrast_map",
+    "Panel",
+    "Cell",
+    "Profile",
+    "MultiResult",
+    "MultiSummary",
+    "multispecies",
+    "write_multispecies",
     "breakpoints",
     "write_boundaries",
     "Breakpoints",

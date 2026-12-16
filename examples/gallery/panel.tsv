@@ -1,0 +1,4 @@
+reference	bed_a	species	bed_b	format	anchors
+Alpha	A.bed	Beta	B.bed	mcscanx	B.collinearity
+Alpha	A.bed	Gamma	C.bed	jcvi	C.anchors
+Alpha	A.bed	Delta	D.bed	jcvi	D.anchors

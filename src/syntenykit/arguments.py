@@ -28,7 +28,11 @@ def decimal_limit(token: str) -> Decimal:
 
 
 SCORES = "Conservation TSV from --all-genes, optionally compressed, or - for stdin."
+MANIFEST = "Comparison manifest TSV with reference, bed_a, species, bed_b, format and anchors columns. Paths relative to manifest."
+BENCHMARKS = "Validation or method comparison JSONL, optionally gzip, or - for stdin."
 COMMANDS = {
+    "benchmark": "Plot existing validation or method comparison results.",
+    "multispecies": "Score reference loci across targets with optional permutation tests.",
     "breakpoints": "Scan ordered anchor runs for candidate boundaries on side A.",
     "landscape": "Plot mean conservation in physical bins from an all-genes TSV.",
     "conservation": "Measure local gene order for one gene or all anchored loci.",
@@ -96,6 +100,8 @@ GROUPS: OptionMap = {
     ),
 }
 OUTPUTS = {
+    "benchmark",
+    "multispecies",
     "breakpoints",
     "landscape",
     "conservation",
@@ -109,11 +115,60 @@ OUTPUTS = {
     "compare",
 }
 INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionally gzip, or - for plain stdin"
+INPUTS = {"benchmark": BENCHMARKS, "multispecies": MANIFEST, "landscape": SCORES}
 SCHEMA_VERSION = "1"
 
 
 def options(name: str) -> OptionMap:
     flags: OptionMap = dict(COMMON)
+    if name == "benchmark":
+        del flags["--format"]
+        flags["--kind"] = dict(
+            choices=["validation", "comparison"],
+            default="validation",
+            help="JSONL report type. Default validation.",
+        )
+        flags["--dpi"] = dict(type=int, help="PNG resolution. Default 300.")
+    if name == "multispecies":
+        del flags["--format"]
+        flags["--view"] = dict(
+            choices=["heatmap", "neighborhood", "null", "contrast"],
+            help="Render a figure in place of TSV.",
+        )
+        flags["--gene"] = dict(
+            help="Unique reference gene for heatmap or neighborhood."
+        )
+        flags["--target"] = dict(
+            help="Target species to highlight in the contrast view."
+        )
+        flags["--dpi"] = dict(type=int, help="PNG resolution.")
+        flags["--orthogroups"] = dict(
+            metavar="FILE", help="OrthoFinder table or OrthoHMM memberships."
+        )
+        flags["--table"] = dict(
+            choices=["genes", "groups", "evidence", "null"],
+            default="genes",
+            help="Select TSV output. Default genes.",
+        )
+        flags["--flank"] = dict(
+            type=int, default=10, help="Genes per flank (default 10)."
+        )
+        flags["--threshold"] = dict(
+            type=float, default=0.5, help="Support cutoff in (0,1]. Default 0.5."
+        )
+        flags["--permutations"] = dict(
+            type=int,
+            default=0,
+            help="Chromosome and degree preserving shuffles. Default 0.",
+        )
+        flags["--stratum-size"] = dict(
+            type=int,
+            default=0,
+            help="Shuffle within BED rank bins of this size. Zero uses entire chromosomes.",
+        )
+        flags["--seed"] = dict(
+            type=int, default=0, help="Integer random seed. Default 0."
+        )
     if name in ("breakpoints", "landscape"):
         flags["--bed-a"] = dict(help="BED for reference coordinates.")
         flags["--dpi"] = dict(type=int, help="PNG resolution.")
@@ -146,7 +201,7 @@ def options(name: str) -> OptionMap:
             choices=["A", "B"],
             help="Select TSV side. A includes shared AB.",
         )
-    if name not in ("validate", "landscape"):
+    if name not in ("validate", "landscape", "multispecies", "benchmark"):
         flags.update(FILTERS)
     if name == "inspect":
         flags["--anchors"] = dict(action="store_true", help="Include all anchor rows.")
@@ -245,7 +300,16 @@ def options(name: str) -> OptionMap:
         flags["--output"] = dict(
             metavar="FILE",
             help="Write a new file (-o). PNG and PDF figures require the export extra."
-            if name in ("stack", "plot", "neighborhood")
+            if name
+            in (
+                "stack",
+                "plot",
+                "neighborhood",
+                "benchmark",
+                "multispecies",
+                "breakpoints",
+                "landscape",
+            )
             else "Write a new file (-o). Default to stdout (-).",
         )
     return flags
@@ -288,7 +352,9 @@ def parse(tokens: list[str]) -> argparse.Namespace:
             name, help=purpose, description=purpose, allow_abbrev=False
         )
         sub.add_argument(
-            "path", nargs=arity, help=SCORES if name == "landscape" else INPUT
+            "path",
+            nargs=arity,
+            help=INPUTS.get(name, INPUT),
         )
         if name == "compare":
             sub.add_argument(
@@ -308,6 +374,45 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         if len(tokens) != 2:
             raise UsageError("Use --schema alone after the command.")
         return args
+    if (
+        args.command == "benchmark"
+        and args.dpi is not None
+        and not (args.output or "").lower().endswith(".png")
+    ):
+        raise UsageError("Use --dpi with a PNG path.")
+    if args.command == "multispecies":
+        if bool(args.gene) != (args.view in ("heatmap", "neighborhood")):
+            raise UsageError("Use --gene with --view heatmap or neighborhood.")
+        if bool(args.target) != (args.view == "contrast"):
+            raise UsageError("Use --target with --view contrast.")
+        if args.view and args.table != "genes":
+            raise UsageError("Choose a table or a figure.")
+        if args.view == "null" and not args.permutations:
+            raise UsageError("Use --permutations for --view null.")
+        if args.view and args.view != "null" and args.permutations:
+            raise UsageError("Only the null view uses permutations.")
+        if not args.view and (args.output or "").lower().endswith(
+            (".png", ".pdf", ".svg")
+        ):
+            raise UsageError("Select --view for figure output.")
+        if args.dpi is not None and not (args.output or "").lower().endswith(".png"):
+            raise UsageError("Use --dpi with a PNG path.")
+        if (
+            args.stratum_size < 0
+            or args.stratum_size == 1
+            or (args.stratum_size and not args.permutations)
+        ):
+            raise UsageError("Use --stratum-size >= 2 with --permutations or zero.")
+        if not (args.flank > 0 and 0 < args.threshold <= 1 and args.permutations >= 0):
+            raise UsageError(
+                "Require flank >= 1, threshold in (0,1] and permutations >= 0."
+            )
+        if args.table == "groups" and not args.orthogroups:
+            raise UsageError("Provide --orthogroups for the groups table.")
+        if args.table == "null" and not args.permutations:
+            raise UsageError("Set --permutations for the null table.")
+        if args.table in ("groups", "evidence") and args.permutations:
+            raise UsageError("Permutation output requires the genes or null table.")
     if args.command in ("landscape", "breakpoints"):
         if args.dpi is not None and not (args.output or "").lower().endswith(".png"):
             raise UsageError("Use --dpi with a PNG output path.")
@@ -374,7 +479,15 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         raise UsageError("Membership options require --groups.")
     inputs = [
         getattr(args, key, None)
-        for key in ("path", "other", "bed_a", "bed_b", "groups", "species_map")
+        for key in (
+            "path",
+            "other",
+            "bed_a",
+            "bed_b",
+            "groups",
+            "species_map",
+            "orthogroups",
+        )
     ]
     if "" in inputs or getattr(args, "output", None) == "":
         raise UsageError("Input and output paths must be nonempty.")
@@ -398,6 +511,18 @@ def parse(tokens: list[str]) -> argparse.Namespace:
 
 
 def examples(name: str) -> list[str]:
+    if name == "benchmark":
+        return [
+            "syntenykit benchmark docs/validation.jsonl -o validation.svg",
+            "syntenykit benchmark docs/comparison.jsonl --kind comparison -o comparison.svg",
+            "syntenykit benchmark --schema",
+        ]
+    if name == "multispecies":
+        return [
+            "syntenykit multispecies comparisons.tsv --orthogroups Orthogroups.tsv --output conservation.tsv",
+            "syntenykit multispecies comparisons.tsv --permutations 999 --seed 2026 --json",
+            "syntenykit multispecies --schema",
+        ]
     if name == "landscape":
         return [
             "syntenykit landscape conservation.tsv --bed-a genes.bed -o landscape.svg",
@@ -439,7 +564,7 @@ def describe() -> dict[str, object]:
         "commands": {
             name: {
                 "purpose": purpose,
-                "input": SCORES if name == "landscape" else INPUT,
+                "input": INPUTS.get(name, INPUT),
                 "positionals": ["path", "other"] if name == "compare" else ["path"],
                 "required_flags": {
                     "landscape": ["--bed-a"],

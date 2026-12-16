@@ -63,6 +63,25 @@ PARTNER = obj(
     ),
 )
 DATA = {
+    "benchmark": obj(
+        kind={"enum": ["validation", "comparison"]},
+        datasets=POSITIVE,
+        rows=POSITIVE,
+        content=CONTENT,
+    ),
+    "multispecies": obj(
+        reference=TEXT,
+        species=array(TEXT),
+        loci=COUNT,
+        informative_loci=COUNT,
+        tested=COUNT,
+        flank=POSITIVE,
+        threshold=dict(type="number", exclusiveMinimum=0, maximum=1),
+        permutations=COUNT,
+        seed=dict(type="integer"),
+        stratum_size=COUNT,
+        content=CONTENT,
+    ),
     "breakpoints": obj(
         **TOTALS, retained=COUNT, excluded=COUNT, candidates=COUNT, content=CONTENT
     ),

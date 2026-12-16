@@ -1,0 +1,3 @@
+reference	bed_a	species	bed_b	format	anchors
+Alpha	genes.bed	Beta	genes.bed	mcscanx	two_blocks.collinearity
+Alpha	genes.bed	Gamma	genes.bed	jcvi	two_blocks.anchors

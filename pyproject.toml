@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syntenykit"
-version = "0.9.0.dev0"
+version = "0.11.0.dev0"
 readme = "README.md"
-description = "Validate, plot and compare MCScanX and JCVI synteny results offline with orthogroup annotations, networks and JSON schemas."
+description = "Validate and plot synteny results offline, compare gene order across species and run permutation tests with Python or the CLI."
 requires-python = ">=3.10"
 
 [project.optional-dependencies]

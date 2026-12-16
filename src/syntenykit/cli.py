@@ -52,6 +52,9 @@ from .arguments import (
 from .boundaries import breakpoints, write_boundaries
 from .boundary_plots import boundary_map, detail
 from .landscape import Landscape, landscape
+from .benchmark import Benchmark, benchmark
+from .multi import MultiSummary
+from .panel_io import run_manifest
 from .io import read_lines, write_output
 from .publication import FigureStyle, export_figure
 from .svg import PALETTE
@@ -79,7 +82,9 @@ def _json(
     )
 
 
-def _data(result: Validation | Comparison | Landscape) -> dict[str, object]:
+def _data(
+    result: Validation | Comparison | Landscape | MultiSummary | Benchmark,
+) -> dict[str, object]:
     data = asdict(result)
     if isinstance(result, Stats) and result.unknown_blocks:
         data["unknown_blocks"] = result.unknown_blocks
@@ -271,10 +276,37 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
             seen = True
             yield block
 
-    result: Validation | Comparison | Landscape
-    selected = criteria(args) if args.command not in ("validate", "landscape") else None
+    result: Validation | Comparison | Landscape | MultiSummary | Benchmark
+    selected = (
+        criteria(args)
+        if args.command not in ("validate", "landscape", "multispecies", "benchmark")
+        else None
+    )
     with read_lines(args.path) as lines:
-        if args.command in ("landscape", "breakpoints"):
+        if args.command == "benchmark":
+            result, rendered = benchmark(lines, kind=args.kind)
+            staged.write(rendered)
+        elif args.command == "multispecies":
+            groups = None
+            if args.orthogroups:
+                with read_lines(args.orthogroups) as rows:
+                    groups = read_orthogroups(rows)
+            result = run_manifest(
+                lines,
+                args.path,
+                staged,
+                table=args.table,
+                groups=groups,
+                flank=args.flank,
+                threshold=args.threshold,
+                permutations=args.permutations,
+                seed=args.seed,
+                stratum_size=args.stratum_size,
+                view=args.view,
+                gene=args.gene,
+                target_name=args.target,
+            )
+        elif args.command in ("landscape", "breakpoints"):
             with read_lines(args.bed_a) as stream:
                 bed = read_bed(stream)
             if args.command == "landscape":
@@ -327,6 +359,8 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
                     "stack",
                     "plot",
                     "neighborhood",
+                    "benchmark",
+                    "multispecies",
                     "landscape",
                     "breakpoints",
                 ) and (args.output or "").lower().endswith((".png", ".pdf")):
@@ -348,7 +382,9 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
     else:
         for warning in warnings:
             print(f"{warning.code}: {warning.message}", file=sys.stderr)
-        if not artifact and not isinstance(result, Landscape):
+        if not artifact and not isinstance(
+            result, (Landscape, MultiSummary, Benchmark)
+        ):
             _human(result)
 
 

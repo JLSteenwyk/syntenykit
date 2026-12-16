@@ -59,6 +59,11 @@ def check(directory: Path) -> None:
         )
         assert len(run(*prefix, "export", fixture).splitlines()) == 6
 
+        for kind in ("comparison", "validation"):
+            assert b"<svg" in run(
+                *prefix, "benchmark", root / "docs" / (kind + ".jsonl"), "--kind", kind
+            )
+
         def data(*args):
             return json.loads(run(*prefix, *args, "--json"))["data"]
 
@@ -90,6 +95,12 @@ def check(directory: Path) -> None:
             run(*prefix, "conservation", fixture, "--bed-a", bed, "--all-genes")
         )
         assert data("landscape", scores, "--bed-a", bed)["scored"] == 9
+        assert (
+            data("multispecies", fixture.with_name("comparisons.tsv"))[
+                "informative_loci"
+            ]
+            == 3
+        )
         anchors = fixture.with_suffix(".anchors")
         groups = fixture.with_name("Orthogroups.tsv")
         assert data("stats", anchors, "--format", "jcvi")["unknown_blocks"] == 2

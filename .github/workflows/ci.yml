@@ -26,6 +26,7 @@ jobs:
         run: |
           python tools/build_schemas.py
           python examples/figures.py
-          git diff --exit-code -- src/syntenykit/schemas examples
+          python examples/gallery.py
+          git diff --exit-code -- src/syntenykit/schemas examples docs/gallery.md
       - run: python -m build
       - run: python tests/check_wheel.py
