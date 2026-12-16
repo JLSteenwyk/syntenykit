@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syntenykit"
-version = "0.5.0"
+version = "0.6.0"
 readme = "README.md"
-description = "Inspect, filter, summarize and export MCScanX and JCVI blocks offline with JSON diagnostics and schemas."
+description = "Validate, plot and compare MCScanX and JCVI synteny results offline with orthogroup annotations, networks and JSON schemas."
 requires-python = ">=3.10"
 
 [project.optional-dependencies]

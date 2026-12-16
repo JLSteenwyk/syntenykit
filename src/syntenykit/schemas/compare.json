@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SyntenyKIT compare response v1",
+  "$defs": {
+    "diagnostic": {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "line",
+        "block_id"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[EW]_[A-Z_]+$"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "block_id": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema_version",
+    "tool_version",
+    "command",
+    "ok",
+    "data",
+    "warnings",
+    "errors"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "tool_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "command": {
+      "const": "compare"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "data": {},
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "by",
+            "left",
+            "right",
+            "shared_pairs",
+            "left_only_pairs",
+            "right_only_pairs",
+            "jaccard",
+            "agree",
+            "opposite",
+            "unresolved",
+            "content"
+          ],
+          "properties": {
+            "by": {
+              "enum": [
+                "gene",
+                "group"
+              ]
+            },
+            "left": {
+              "type": "object",
+              "required": [
+                "blocks",
+                "anchor_rows",
+                "distinct_pairs",
+                "ambiguous",
+                "unmapped"
+              ],
+              "properties": {
+                "blocks": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "anchor_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "distinct_pairs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ambiguous": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unmapped": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "right": {
+              "type": "object",
+              "required": [
+                "blocks",
+                "anchor_rows",
+                "distinct_pairs",
+                "ambiguous",
+                "unmapped"
+              ],
+              "properties": {
+                "blocks": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "anchor_rows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "distinct_pairs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ambiguous": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unmapped": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "shared_pairs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "left_only_pairs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "right_only_pairs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "jaccard": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "agree": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "opposite": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unresolved": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "content": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "errors": {
+          "const": []
+        }
+      }
+    },
+    {
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "data": {
+          "const": null
+        },
+        "warnings": {
+          "const": []
+        },
+        "errors": {
+          "minItems": 1,
+          "maxItems": 1
+        }
+      }
+    }
+  ]
+}

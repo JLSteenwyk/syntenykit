@@ -5,3 +5,4 @@ include tests/fixtures/*.bed
 include examples/figures.py examples/*.svg
 include tests/fixtures/*.anchors
 include tests/fixtures/*.txt tests/fixtures/*.tsv
+include docs/*.md

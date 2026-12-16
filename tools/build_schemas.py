@@ -45,7 +45,30 @@ HEADER = obj(
 ANCHOR = obj(
     line=POSITIVE, block_id=COUNT, index=COUNT, gene_a=TEXT, gene_b=TEXT, value=TEXT
 )
+PAIR_COUNTS = obj(**TOTALS, distinct_pairs=COUNT, ambiguous=COUNT, unmapped=COUNT)
 DATA = {
+    "network": obj(
+        **TOTALS,
+        nodes=COUNT,
+        edges=COUNT,
+        components=COUNT,
+        largest_component=COUNT,
+        self_loops=COUNT,
+        content=CONTENT,
+    ),
+    "compare": obj(
+        by={"enum": ["gene", "group"]},
+        left=PAIR_COUNTS,
+        right=PAIR_COUNTS,
+        shared_pairs=COUNT,
+        left_only_pairs=COUNT,
+        right_only_pairs=COUNT,
+        jaccard=nullable(dict(type="number", minimum=0, maximum=1)),
+        agree=COUNT,
+        opposite=COUNT,
+        unresolved=COUNT,
+        content=CONTENT,
+    ),
     "annotate": obj(
         **TOTALS,
         content=CONTENT,

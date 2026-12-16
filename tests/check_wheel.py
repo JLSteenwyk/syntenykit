@@ -50,32 +50,22 @@ def check(directory: Path) -> None:
             b"## Alignment 1"
         )
         assert len(run(*prefix, "export", fixture).splitlines()) == 6
+
+        def data(*args):
+            return json.loads(run(*prefix, *args, "--json"))["data"]
+
+        anchors = fixture.with_suffix(".anchors")
+        groups = fixture.with_name("Orthogroups.tsv")
+        assert data("stats", anchors, "--format", "jcvi")["unknown_blocks"] == 2
+        assert data("annotate", fixture, "--groups", groups)["ambiguous"] == 2
+        assert data("network", fixture)["components"] == 4
         assert (
-            json.loads(
-                run(
-                    *prefix,
-                    "stats",
-                    fixture.with_suffix(".anchors"),
-                    "--format",
-                    "jcvi",
-                    "--json",
-                )
-            )["data"]["unknown_blocks"]
-            == 2
+            data("compare", fixture, anchors, "--other-format", "jcvi")["shared_pairs"]
+            == 5
         )
-        assert (
-            json.loads(
-                run(
-                    *prefix,
-                    "annotate",
-                    fixture,
-                    "--groups",
-                    fixture.with_name("Orthogroups.tsv"),
-                    "--json",
-                )
-            )["data"]["ambiguous"]
-            == 2
-        )
+        tsv = directory / "export.tsv"
+        tsv.write_bytes(run(*prefix, "export", fixture))
+        assert data("stats", tsv, "--format", "tsv") == data("stats", fixture)
         for command in ("validate", "stats"):
             response = json.loads(run(*prefix, command, fixture, "--json"))
             expected = {"blocks": 2, "anchor_rows": 5}

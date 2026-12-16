@@ -27,13 +27,15 @@ def decimal_limit(token: str) -> Decimal:
 
 
 COMMANDS = {
-    "annotate": "Join anchors to OrthoHMM or OrthoFinder memberships and report all candidates in TSV.",
-    "plot": "Draw a block-size distribution, anchor dot plot or synteny links as SVG.",
     "validate": "Check block structure and count anchors.",
     "stats": "Summarize blocks, orientations and gene IDs.",
     "inspect": "List selected block headers and optionally their anchor rows.",
     "filter": "Extract complete matching blocks in the input format.",
     "export": "Export one TSV row per anchor, including source lines and header fields.",
+    "plot": "Draw a block-size distribution, anchor dot plot or synteny links as SVG.",
+    "annotate": "Join anchors to OrthoHMM or OrthoFinder memberships in TSV.",
+    "network": "Write an undirected anchor network, components or species profiles.",
+    "compare": "Compare two input files by unordered gene or group pairs.",
 }
 COMMON: dict[str, dict] = {
     "--format": dict(
@@ -85,7 +87,7 @@ GROUPS: dict[str, dict] = {
         metavar="NAME", help="Restrict B membership hits to an OrthoFinder column."
     ),
 }
-OUTPUTS = {"filter", "export", "plot", "annotate"}
+OUTPUTS = {"filter", "export", "plot", "annotate", "network", "compare"}
 INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionally gzip, or - for plain stdin"
 SCHEMA_VERSION = "1"
 
@@ -96,7 +98,26 @@ def options(name: str) -> dict:
         flags.update(FILTERS)
     if name == "inspect":
         flags["--anchors"] = dict(action="store_true", help="Include all anchor rows.")
-    if name in ("plot", "annotate"):
+    if name == "network":
+        flags["--table"] = dict(
+            choices=["edges", "nodes", "components", "profiles", "graphml"],
+            default="edges",
+            help="Network output. Default edges.",
+        )
+        flags["--species-map"] = dict(
+            metavar="TSV", help="Two-column gene_id and species TSV for profiles."
+        )
+    if name == "compare":
+        flags["--other-format"] = dict(
+            choices=COMMON["--format"]["choices"],
+            help="Second input dialect. Defaults to --format.",
+        )
+        flags["--by"] = dict(
+            choices=["gene", "group"],
+            default="gene",
+            help="Compare exact genes or uniquely assigned groups. Default gene.",
+        )
+    if name in ("plot", "annotate", "compare"):
         flags.update(GROUPS)
     if name == "plot":
         flags["--kind"] = dict(
@@ -150,6 +171,12 @@ def parse(tokens: list[str]) -> argparse.Namespace:
             name, help=purpose, description=purpose, allow_abbrev=False
         )
         sub.add_argument("path", nargs="?", help=INPUT)
+        if name == "compare":
+            sub.add_argument(
+                "other",
+                nargs="?",
+                help="Second result file. The same block filters apply to both inputs.",
+            )
         for flag, kwargs in options(name).items():
             names = ("-o", flag) if flag == "--output" else (flag,)
             sub.add_argument(*names, **kwargs)
@@ -164,15 +191,27 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         return args
     if args.path is None:
         raise UsageError("Provide an input path or - for stdin.")
+    if args.command == "network" and (args.table == "profiles") != (
+        args.species_map is not None
+    ):
+        raise UsageError("Use --table profiles together with --species-map.")
+    if args.command == "compare":
+        if args.other is None:
+            raise UsageError("Provide two result files to compare.")
+        if (args.by == "group") != (args.groups is not None):
+            raise UsageError("Use --by group together with --groups.")
     if args.command == "annotate" and args.groups is None:
         raise UsageError("Provide a membership table with --groups.")
     if (
-        args.command in ("plot", "annotate")
+        args.command in ("plot", "annotate", "compare")
         and not args.groups
         and (args.species_a or args.species_b or args.groups_format)
     ):
         raise UsageError("Membership options require --groups.")
-    inputs = [getattr(args, key, None) for key in ("path", "bed_a", "bed_b", "groups")]
+    inputs = [
+        getattr(args, key, None)
+        for key in ("path", "other", "bed_a", "bed_b", "groups", "species_map")
+    ]
     if inputs.count("-") > 1:
         raise UsageError("Standard input may be used only once.")
     if args.command == "plot":
@@ -186,7 +225,10 @@ def parse(tokens: list[str]) -> argparse.Namespace:
 
 
 def examples(name: str) -> list[str]:
-    extra = " --groups Orthogroups.tsv" if name == "annotate" else ""
+    extra = {
+        "annotate": " --groups Orthogroups.tsv",
+        "compare": " other.anchors --other-format jcvi",
+    }.get(name, "")
     return [
         f"syntenykit {name} results.collinearity.gz{extra}",
         f"syntenykit {name} -{extra} --json < results.collinearity",

@@ -23,11 +23,26 @@ from .groups import (
     read_orthogroups,
 )
 from .model import Anchor, Block, Diagnostic, FormatError, Header, Stats, Validation
+from .network import Component, Edge, Network, NetworkSummary, Node, build_network
+from .network_io import NetworkTable, read_species_map, write_network
+from .pairs import Comparison, PairCounts, compare
 from .plots import PlotSummary, plot
 from .summary import stats, summarize, validate
 
 __version__ = version("syntenykit")
 __all__ = [
+    "Component",
+    "Edge",
+    "Network",
+    "NetworkSummary",
+    "Node",
+    "build_network",
+    "NetworkTable",
+    "read_species_map",
+    "write_network",
+    "Comparison",
+    "PairCounts",
+    "compare",
     "AnnotationSummary",
     "Evidence",
     "GroupFormat",

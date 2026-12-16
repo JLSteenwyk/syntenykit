@@ -12,6 +12,7 @@ from typing import Iterable, Iterator, Sequence, TextIO, cast
 
 from . import (
     Block,
+    Comparison,
     Diagnostic,
     FormatError,
     Inspection,
@@ -19,6 +20,8 @@ from . import (
     Validation,
     __version__,
     annotate,
+    build_network,
+    compare,
     export_tsv,
     filter_blocks,
     inspect_blocks,
@@ -26,10 +29,12 @@ from . import (
     plot,
     read_bed,
     read_orthogroups,
+    read_species_map,
     summarize,
     validate,
     write_collinearity,
     write_jcvi,
+    write_network,
 )
 from .arguments import (
     COMMANDS,
@@ -64,14 +69,14 @@ def _json(
     )
 
 
-def _data(result: Validation) -> dict:
+def _data(result: Validation | Comparison) -> dict:
     data = asdict(result)
     if isinstance(result, Stats) and result.unknown_blocks:
         data["unknown_blocks"] = result.unknown_blocks
     return data
 
 
-def _human(result: Validation) -> None:
+def _human(result: Validation | Comparison) -> None:
     if isinstance(result, Inspection):
         for record in result.records:
             h = record.header
@@ -98,15 +103,29 @@ def _human(result: Validation) -> None:
 
 def _analyze(
     args: argparse.Namespace, blocks: Iterable[Block], out: TextIO
-) -> Validation:
+) -> Validation | Comparison:
     groups = None
-    if args.command in ("plot", "annotate") and args.groups:
+    if args.command in ("plot", "annotate", "compare") and args.groups:
         with read_lines(args.groups) as lines:
             membership = read_orthogroups(lines, format=args.groups_format or "auto")
         try:
             groups = membership.for_species(args.species_a, args.species_b)
         except ValueError as exc:
             raise UsageError(str(exc)) from None
+    if args.command == "network":
+        species = None
+        if args.species_map is not None:
+            with read_lines(args.species_map) as lines:
+                species = read_species_map(lines)
+        return write_network(
+            build_network(blocks), out, table=args.table, species=species
+        )
+    if args.command == "compare":
+        with read_lines(args.other) as lines:
+            second = iter_blocks(lines, format=args.other_format or args.format)
+            return compare(
+                blocks, filter_blocks(second, criteria(args)), out, groups=groups
+            )
     if args.command == "annotate":
         assert groups is not None
         return annotate(blocks, groups, out)
@@ -150,6 +169,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
             seen = True
             yield block
 
+    result: Validation | Comparison
     selected = criteria(args) if args.command != "validate" else None
     with read_lines(args.path) as lines:
         if selected is None:
@@ -157,7 +177,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
         else:
             result = _analyze(args, filter_blocks(source(lines), selected), staged)
     warnings = result.warnings
-    if seen and not result.blocks:
+    if seen and isinstance(result, Validation) and not result.blocks:
         warnings = (Diagnostic("W_NO_MATCHES", "No blocks matched the filters."),)
 
     data = _data(result) if args.json else {}
