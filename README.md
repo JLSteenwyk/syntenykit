@@ -22,7 +22,7 @@ Validation reports 2 blocks and 5 anchor rows. The full statistics for the
 ```json
 {
   "schema_version": "1",
-  "tool_version": "0.2.0",
+  "tool_version": "0.3.0",
   "command": "stats",
   "ok": true,
   "data": {
@@ -75,6 +75,36 @@ for gzip. Existing files are protected. With `--json`, the output text is in
 `data.content` unless a file was requested, in which case it is null.
 No matches yield `W_NO_MATCHES`. An empty MCScanX selection writes no file and
 an empty TSV contains only column headings.
+
+## SVG figures
+
+![Relative block orientation and gene positions on synthetic sequences](examples/links.svg)
+
+```sh
+syntenykit plot tests/fixtures/two_blocks.collinearity --kind sizes -o sizes.svg
+syntenykit plot tests/fixtures/two_blocks.collinearity --kind dotplot --bed-a tests/fixtures/genes.bed -o dots.svg
+syntenykit plot tests/fixtures/two_blocks.collinearity --kind links --bed-a tests/fixtures/genes.bed -o links.svg
+```
+
+- [Size distribution](examples/sizes.svg) uses observed anchor counts. For ranges
+  spanning a factor of 32 or more, bins grow geometrically to show the long
+  tail. Labels give inclusive bounds. The vertical axis always counts blocks.
+- [Dot plots](examples/dotplot.svg) and link diagrams place anchor endpoints
+  at the midpoints of [BED4+](https://genome.ucsc.edu/FAQ/FAQformat.html#format1)
+  intervals. Supply sequence, zero-based start, exclusive end and exact gene ID.
+  A combined BED works for both columns. Add `--bed-b` for a separate B index.
+  Each sequence and gene combination must be unique. Unresolved coordinates fail.
+- Each axis uses the input BED order for selected sequences. Segments run
+  from zero to the last annotated end on that sequence. Scales are independent
+  between A and B. Labels are thinned when crowded. Filter to a smaller set of
+  blocks for detail. Hover over a mark in a standalone SVG for source IDs.
+  No matching blocks produce no figure.
+
+Run `python examples/figures.py` to regenerate the editable 180 mm SVGs with
+the standard library. Colors follow the contrast_three and cividis_eight
+palettes in pypubfigs, the Python implementation of
+[ggpubfigs (Steenwyk & Rokas, 2021)](https://doi.org/10.1128/MRA.00871-21).
+Coordinate plots store the BED indices and one mark per selected anchor.
 
 ## Input and compatibility
 

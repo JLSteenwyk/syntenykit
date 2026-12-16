@@ -21,6 +21,8 @@ from . import (
     filter_blocks,
     inspect_blocks,
     iter_blocks,
+    plot,
+    read_bed,
     summarize,
     validate,
     write_collinearity,
@@ -82,6 +84,21 @@ def _human(result: Validation) -> None:
 def _analyze(
     args: argparse.Namespace, blocks: Iterable[Block], out: TextIO
 ) -> Validation:
+    if args.command == "plot":
+
+        def load_bed(path):
+            if path is None:
+                return None
+            with read_lines(path) as lines:
+                return read_bed(lines)
+
+        return plot(
+            blocks,
+            out,
+            kind=args.kind,
+            bed_a=load_bed(args.bed_a),
+            bed_b=load_bed(args.bed_b),
+        )
     if args.command == "stats":
         return summarize(blocks)
     if args.command == "inspect":

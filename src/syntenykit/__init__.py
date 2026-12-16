@@ -2,6 +2,7 @@
 
 from importlib.metadata import version
 
+from .bed import BedIndex, Interval, read_bed
 from .blocks import (
     BlockFilter,
     InspectedBlock,
@@ -13,10 +14,16 @@ from .blocks import (
 )
 from .mcscanx import iter_blocks
 from .model import Anchor, Block, Diagnostic, FormatError, Header, Stats, Validation
+from .plots import PlotSummary, plot
 from .summary import stats, summarize, validate
 
 __version__ = version("syntenykit")
 __all__ = [
+    "BedIndex",
+    "Interval",
+    "read_bed",
+    "PlotSummary",
+    "plot",
     "Anchor",
     "Block",
     "Diagnostic",

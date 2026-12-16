@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "syntenykit"
-version = "0.2.0"
+version = "0.3.0"
 readme = "README.md"
 description = "Inspect, filter, summarize and export MCScanX blocks offline with JSON diagnostics and schemas."
 requires-python = ">=3.10"

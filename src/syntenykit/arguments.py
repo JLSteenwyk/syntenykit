@@ -27,6 +27,7 @@ def decimal_limit(token: str) -> Decimal:
 
 
 COMMANDS = {
+    "plot": "Draw a block-size distribution, anchor dot plot or synteny links as SVG.",
     "validate": "Check block structure and count anchors.",
     "stats": "Summarize blocks, orientations and gene IDs.",
     "inspect": "List selected block headers and optionally their anchor rows.",
@@ -60,7 +61,7 @@ FILTERS: dict[str, dict] = {
     "--min-score": dict(type=decimal_limit, help="Minimum block score, inclusive."),
     "--max-e-value": dict(type=decimal_limit, help="Maximum block E-value, inclusive."),
 }
-OUTPUTS = {"filter", "export"}
+OUTPUTS = {"filter", "export", "plot"}
 INPUT = "UTF-8 MCScanX .collinearity file, gzip file, or - for uncompressed stdin"
 SCHEMA_VERSION = "1"
 
@@ -71,6 +72,19 @@ def options(name: str) -> dict:
         flags.update(FILTERS)
     if name == "inspect":
         flags["--anchors"] = dict(action="store_true", help="Include all anchor rows.")
+    if name == "plot":
+        flags["--kind"] = dict(
+            choices=["sizes", "dotplot", "links"],
+            default="sizes",
+            help="SVG figure type. Default sizes.",
+        )
+        flags["--bed-a"] = dict(
+            metavar="BED",
+            help="BED4+ for column A or both columns. Required for links and dotplot.",
+        )
+        flags["--bed-b"] = dict(
+            metavar="BED", help="Optional separate BED4+ for column B."
+        )
     if name in OUTPUTS:
         flags["--output"] = dict(
             metavar="FILE", help="Write a new file (-o). Default to stdout."
@@ -121,6 +135,13 @@ def parse(tokens: list[str]) -> argparse.Namespace:
             raise UsageError("Use --schema alone after the command.")
     elif args.path is None:
         raise UsageError("Provide an input path or - for stdin.")
+    if not args.schema and args.command == "plot":
+        if args.kind == "sizes" and (args.bed_a or args.bed_b):
+            raise UsageError("Use --kind links or dotplot with BED coordinates.")
+        if args.kind != "sizes" and not args.bed_a:
+            raise UsageError("Coordinate plots require --bed-a.")
+        if [args.path, args.bed_a, args.bed_b].count("-") > 1:
+            raise UsageError("Standard input may be used only once.")
     return args
 
 

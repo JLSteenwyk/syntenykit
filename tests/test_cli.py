@@ -109,11 +109,8 @@ def test_input_modes(tmp_path):
 def test_discovery():
     catalogue = invoke("--describe")
     assert set(catalogue["commands"]) == {
-        "validate",
-        "stats",
-        "inspect",
-        "export",
-        "filter",
+        p.stem
+        for p in (FIXTURE.parents[2] / "src" / "syntenykit" / "schemas").glob("*.json")
     }
     assert set(catalogue["exit_codes"]) == set("0123")
     assert invoke("unknown", "--json", status=2)["command"] is None

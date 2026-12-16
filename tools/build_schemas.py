@@ -46,6 +46,9 @@ ANCHOR = obj(
     line=POSITIVE, block_id=COUNT, index=COUNT, gene_a=TEXT, gene_b=TEXT, value=TEXT
 )
 DATA = {
+    "plot": obj(
+        **TOTALS, kind={"enum": ["sizes", "dotplot", "links"]}, content=CONTENT
+    ),
     "validate": obj(**TOTALS),
     "stats": obj(
         **TOTALS,
