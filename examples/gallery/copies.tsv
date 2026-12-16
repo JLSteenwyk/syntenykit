@@ -1,0 +1,3 @@
+reference	bed_a	species	bed_b	format	anchors
+Ref	A.bed	North	North.bed	jcvi	North.anchors
+Ref	A.bed	South	South.bed	jcvi	South.anchors

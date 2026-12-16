@@ -31,6 +31,7 @@ SCORES = "Conservation TSV from --all-genes, optionally compressed, or - for std
 MANIFEST = "Comparison manifest TSV with reference, bed_a, species, bed_b, format and anchors columns. Paths relative to manifest."
 BENCHMARKS = "Validation or method comparison JSONL, optionally gzip, or - for stdin."
 COMMANDS = {
+    "duplicates": "Compare genomic context among alternative anchored copies.",
     "benchmark": "Plot existing validation or method comparison results.",
     "multispecies": "Score reference loci across targets with optional permutation tests.",
     "breakpoints": "Scan ordered anchor runs for candidate boundaries on side A.",
@@ -100,6 +101,7 @@ GROUPS: OptionMap = {
     ),
 }
 OUTPUTS = {
+    "duplicates",
     "benchmark",
     "multispecies",
     "breakpoints",
@@ -115,12 +117,45 @@ OUTPUTS = {
     "compare",
 }
 INPUT = "UTF-8 MCScanX .collinearity, JCVI .anchors or SyntenyKIT TSV, optionally gzip, or - for plain stdin"
-INPUTS = {"benchmark": BENCHMARKS, "multispecies": MANIFEST, "landscape": SCORES}
+INPUTS = {
+    "duplicates": MANIFEST,
+    "benchmark": BENCHMARKS,
+    "multispecies": MANIFEST,
+    "landscape": SCORES,
+}
 SCHEMA_VERSION = "1"
 
 
 def options(name: str) -> OptionMap:
     flags: OptionMap = dict(COMMON)
+    if name == "duplicates":
+        del flags["--format"]
+        flags["--orthogroups"] = dict(
+            metavar="FILE", help="OrthoFinder or OrthoHMM memberships."
+        )
+        flags["--table"] = dict(
+            choices=["copies", "matrix"],
+            default="copies",
+            help="Select copy evidence or group summary.",
+        )
+        flags["--view"] = dict(
+            choices=["ribbons", "comparison", "heatmap", "retention"],
+            help="Draw an SVG instead of TSV.",
+        )
+        flags["--target"] = dict(
+            help="Target species for ribbons, comparison or retention."
+        )
+        flags["--gene"] = dict(help="Reference gene for ribbons.")
+        flags["--flank"] = dict(
+            type=int, default=10, help="Genes on each side (default 10)."
+        )
+        flags["--max-gap"] = dict(
+            type=int,
+            default=0,
+            help="Intervening genes allowed between tandem candidates.",
+        )
+        flags["--dpi"] = dict(type=int, help="PNG resolution.")
+
     if name == "benchmark":
         del flags["--format"]
         flags["--kind"] = dict(
@@ -201,7 +236,7 @@ def options(name: str) -> OptionMap:
             choices=["A", "B"],
             help="Select TSV side. A includes shared AB.",
         )
-    if name not in ("validate", "landscape", "multispecies", "benchmark"):
+    if name not in ("validate", "landscape", "multispecies", "benchmark", "duplicates"):
         flags.update(FILTERS)
     if name == "inspect":
         flags["--anchors"] = dict(action="store_true", help="Include all anchor rows.")
@@ -305,6 +340,7 @@ def options(name: str) -> OptionMap:
                 "stack",
                 "plot",
                 "neighborhood",
+                "duplicates",
                 "benchmark",
                 "multispecies",
                 "breakpoints",
@@ -380,6 +416,23 @@ def parse(tokens: list[str]) -> argparse.Namespace:
         and not (args.output or "").lower().endswith(".png")
     ):
         raise UsageError("Use --dpi with a PNG path.")
+    if args.command == "duplicates":
+        if args.flank < 1 or args.max_gap < 0:
+            raise UsageError("Use a positive flank and nonnegative maximum gap.")
+        if (args.table == "matrix" or args.view == "heatmap") and not args.orthogroups:
+            raise UsageError("Provide --orthogroups for a matrix or heatmap.")
+        if args.view and args.table != "copies":
+            raise UsageError("Choose a table or a figure.")
+        if bool(args.gene) != (args.view == "ribbons"):
+            raise UsageError("Use --gene with --view ribbons.")
+        if bool(args.target) != (args.view in ("ribbons", "comparison", "retention")):
+            raise UsageError("Use --target with ribbons, comparison or retention.")
+        if not args.view and (args.output or "").lower().endswith(
+            (".svg", ".pdf", ".png")
+        ):
+            raise UsageError("Choose a view for figure output.")
+        if args.dpi is not None and not (args.output or "").lower().endswith(".png"):
+            raise UsageError("Use --dpi with a PNG path.")
     if args.command == "multispecies":
         if bool(args.gene) != (args.view in ("heatmap", "neighborhood")):
             raise UsageError("Use --gene with --view heatmap or neighborhood.")
@@ -511,6 +564,12 @@ def parse(tokens: list[str]) -> argparse.Namespace:
 
 
 def examples(name: str) -> list[str]:
+    if name == "duplicates":
+        return [
+            "syntenykit duplicates comparisons.tsv --orthogroups Orthogroups.tsv -o duplicates.tsv",
+            "syntenykit duplicates comparisons.tsv --view ribbons --target Beta --gene G1 -o links.svg",
+            "syntenykit duplicates --schema",
+        ]
     if name == "benchmark":
         return [
             "syntenykit benchmark docs/validation.jsonl -o validation.svg",

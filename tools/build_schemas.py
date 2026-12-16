@@ -63,6 +63,17 @@ PARTNER = obj(
     ),
 )
 DATA = {
+    "duplicates": obj(
+        reference=TEXT,
+        species=array(TEXT),
+        flank=POSITIVE,
+        max_gap=COUNT,
+        families=COUNT,
+        candidates=COUNT,
+        matched_families=COUNT,
+        tests=COUNT,
+        content=CONTENT,
+    ),
     "benchmark": obj(
         kind={"enum": ["validation", "comparison"]},
         datasets=POSITIVE,

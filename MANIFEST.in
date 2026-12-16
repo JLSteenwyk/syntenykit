@@ -2,6 +2,7 @@ include tests/fixtures/*.collinearity
 include tests/*.py
 include tools/build_schemas.py
 include tools/calibrate_multi.py
+include tools/simulate_duplicates.py
 include tools/benchmark_conservation.py
 include tools/validate_conservation.py tools/validation_inputs.tsv
 include tools/comparison/run.py tools/comparison/blocks.R tools/comparison/goc.pl

@@ -82,7 +82,7 @@ def test_failure_leaves_no_output(tmp_path):
 def test_gallery_exports():
     pytest.importorskip("cairosvg")
     gallery = DOCS.parent / "examples" / "gallery"
-    for i in range(1, 22):
+    for i in range(1, 26):
         svg = (gallery / f"figure-{i:02}.svg").read_text(encoding="utf-8")
         assert sk.export_figure(svg, "png", dpi=72).startswith(b"\x89PNG")
         assert sk.export_figure(svg, "pdf").startswith(b"%PDF")

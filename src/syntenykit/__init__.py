@@ -36,6 +36,16 @@ from .groups import (
     read_orthogroups,
 )
 from .multi_plots import heatmap, neighborhood_plot, null_plot, contrast_map
+from .duplicates import (
+    Copy,
+    Family,
+    MatrixCell,
+    DuplicateSummary,
+    DuplicateResult,
+    duplicates,
+    write_duplicates,
+)
+from .duplicate_plots import copy_ribbons, copy_comparison, copy_heatmap, retention_plot
 from .multi import (
     Panel,
     Cell,
@@ -56,6 +66,17 @@ from .tracks import Track, TrackSummary, neighborhood, stack
 
 __version__ = version("syntenykit")
 __all__ = [
+    "Copy",
+    "Family",
+    "MatrixCell",
+    "DuplicateSummary",
+    "DuplicateResult",
+    "duplicates",
+    "write_duplicates",
+    "copy_ribbons",
+    "copy_comparison",
+    "copy_heatmap",
+    "retention_plot",
     "Benchmark",
     "BenchmarkKind",
     "benchmark",

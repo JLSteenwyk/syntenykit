@@ -123,12 +123,38 @@ def demo():
     )
 
 
+def copy_demo():
+    """One reference and two targets with different duplicated segments."""
+    manifest = ["reference\tbed_a\tspecies\tbed_b\tformat\tanchors"]
+    groups = ["Orthogroup\tRef\tNorth\tSouth"]
+    for tag, name in [("N", "North"), ("S", "South")]:
+        genes = []
+        pairs = ["###"]
+        for j in range(1, 49):
+            genes.append(f"{tag}1\t{j * 100}\t{j * 100 + 50}\t{tag}{j}")
+            pairs.append(f"A1.{j:02}\t{tag}{j}\t1")
+        pairs.append("###")
+        for i in range(1, 49):
+            j = 49 - i if tag == "N" else 1 + ((i - 1) * 5) % 48
+            genes.append(f"{tag}2\t{i * 100}\t{i * 100 + 50}\t{tag}b{j}")
+            if (tag == "N" and (j % 5 or j == 20)) or (tag == "S" and j % 3 == 0):
+                pairs.append(f"A1.{j:02}\t{tag}b{j}\t1")
+        save(DIR / f"{name}.bed", "\n".join(genes) + "\n")
+        save(DIR / f"{name}.anchors", "\n".join(pairs) + "\n")
+        manifest.append(f"Ref\tA.bed\t{name}\t{name}.bed\tjcvi\t{name}.anchors")
+    for j in range(1, 49):
+        groups.append(f"OG{j}\tA1.{j:02}\tN{j}, Nb{j}\tS{j}, Sb{j}")
+    save(DIR / "copies.tsv", "\n".join(manifest) + "\n")
+    save(DIR / "copies.groups.tsv", "\n".join(groups) + "\n")
+
+
 def commands():
     d = "examples/gallery"
     small = "tests/fixtures"
     base = f"{d}/B.collinearity --bed-a {d}/A.bed --bed-b {d}/B.bed"
     tiny = f"{small}/two_blocks.collinearity --bed-a {small}/genes.bed"
     local = f"{d}/local.collinearity --bed-a {d}/local.bed"
+    copies = f"duplicates {d}/copies.tsv --orthogroups {d}/copies.groups.tsv"
     panel = f"multispecies {d}/panel.tsv"
     return [
         ("Circular map", f"plot {base} --kind map"),
@@ -173,6 +199,13 @@ def commands():
             f"{panel} --view null --permutations 99 --seed 42 --stratum-size 20",
         ),
         ("Target-specific contrast", f"{panel} --view contrast --target Delta"),
+        (
+            "Alternative copy neighborhoods",
+            f"{copies} --view ribbons --gene A1.20 --target North",
+        ),
+        ("Copy score differences", f"{copies} --view comparison --target South"),
+        ("Anchored copies per group", f"{copies} --view heatmap"),
+        ("Neighbor retention", f"{copies} --view retention --target North"),
     ]
 
 
@@ -185,6 +218,7 @@ def run(command):
 def main():
     DIR.mkdir(exist_ok=True)
     demo()
+    copy_demo()
     prep = "conservation examples/gallery/B.collinearity --bed-a examples/gallery/A.bed --bed-b examples/gallery/B.bed --all-genes --flank 5 --groups examples/gallery/families.txt"
     (DIR / "scores.tsv").write_bytes(run(prep))
     intro = """# SyntenyKIT figure gallery
@@ -198,7 +232,7 @@ aggregates. All other examples use synthetic inputs. The [generator](../examples
 builds the inputs and runs every command offline. Run `python examples/gallery.py`
 to refresh the examples and this page. The gallery uses [ggpubfigs palettes](https://doi.org/10.1128/MRA.00871-21).
 
-[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md)
+[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md) · [Duplicate copies](duplicates.md)
 
 """
     rows = []

@@ -30,6 +30,36 @@ def run_manifest(
     seed: int,
     stratum_size: int,
 ) -> MultiSummary:
+    reference, bed, panels, beds = read_manifest(
+        lines, path, keep_beds=view == "neighborhood"
+    )
+    result = multispecies(
+        reference,
+        bed,
+        panels,
+        groups=groups,
+        flank=flank,
+        threshold=threshold,
+        permutations=permutations,
+        seed=seed,
+        stratum_size=stratum_size,
+    )
+    if view == "heatmap":
+        out.write(heatmap(result, gene))
+    elif view == "neighborhood":
+        out.write(neighborhood_plot(result, gene, beds))
+    elif view == "null":
+        out.write(null_plot(result))
+    elif view == "contrast":
+        out.write(contrast_map(result, target_name))
+    else:
+        return write_multispecies(result, out, table)
+    return result.summary
+
+
+def read_manifest(
+    lines: Iterable[str], path: str, *, keep_beds: bool = False
+) -> tuple[str, BedIndex, Iterator[Panel], dict[str, BedIndex]]:
     stream = iter(lines)
     if fields(next(stream, ""), 1, "E_MANIFEST") != COLUMNS:
         raise FormatError(
@@ -65,9 +95,9 @@ def run_manifest(
             )
         names.add(name)
         rows.append(row)
-    if len(rows) < 2:
+    if not rows:
         raise FormatError(
-            Diagnostic("E_MANIFEST", "Include at least two target species.")
+            Diagnostic("E_MANIFEST", "Include at least one target species.")
         )
 
     beds: dict[str, BedIndex] = {}
@@ -77,7 +107,7 @@ def run_manifest(
             try:
                 with read_lines(str(root / b)) as source:
                     target = read_bed(source)
-                if view == "neighborhood":
+                if keep_beds:
                     beds[name] = target
                 with read_lines(str(root / data)) as source:
                     yield Panel(
@@ -91,25 +121,4 @@ def run_manifest(
 
     with read_lines(str(root / rows[0][1])) as source:
         bed = read_bed(source)
-    result = multispecies(
-        rows[0][0],
-        bed,
-        panels(),
-        groups=groups,
-        flank=flank,
-        threshold=threshold,
-        permutations=permutations,
-        seed=seed,
-        stratum_size=stratum_size,
-    )
-    if view == "heatmap":
-        out.write(heatmap(result, gene))
-    elif view == "neighborhood":
-        out.write(neighborhood_plot(result, gene, beds))
-    elif view == "null":
-        out.write(null_plot(result))
-    elif view == "contrast":
-        out.write(contrast_map(result, target_name))
-    else:
-        return write_multispecies(result, out, table)
-    return result.summary
+    return rows[0][0], bed, panels(), beds

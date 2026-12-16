@@ -9,7 +9,7 @@ aggregates. All other examples use synthetic inputs. The [generator](../examples
 builds the inputs and runs every command offline. Run `python examples/gallery.py`
 to refresh the examples and this page. The gallery uses [ggpubfigs palettes](https://doi.org/10.1128/MRA.00871-21).
 
-[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md)
+[Plot inputs](formats.md) · [Neighborhoods](tracks.md) · [Breakpoints](boundaries.md) · [Multi-species profiles](multispecies.md) · [Benchmark inputs](benchmarks.md) · [Duplicate copies](duplicates.md)
 
 ## 1. Circular map
 
@@ -177,6 +177,38 @@ syntenykit multispecies examples/gallery/panel.tsv --view null --permutations 99
 
 ```sh
 syntenykit multispecies examples/gallery/panel.tsv --view contrast --target Delta -o figure-21.svg
+```
+
+## 22. Alternative copy neighborhoods
+
+[<img width="460" alt="Alternative copy neighborhoods" src="../examples/gallery/figure-22.svg">](../examples/gallery/figure-22.svg)
+
+```sh
+syntenykit duplicates examples/gallery/copies.tsv --orthogroups examples/gallery/copies.groups.tsv --view ribbons --gene A1.20 --target North -o figure-22.svg
+```
+
+## 23. Copy score differences
+
+[<img width="460" alt="Copy score differences" src="../examples/gallery/figure-23.svg">](../examples/gallery/figure-23.svg)
+
+```sh
+syntenykit duplicates examples/gallery/copies.tsv --orthogroups examples/gallery/copies.groups.tsv --view comparison --target South -o figure-23.svg
+```
+
+## 24. Anchored copies per group
+
+[<img width="460" alt="Anchored copies per group" src="../examples/gallery/figure-24.svg">](../examples/gallery/figure-24.svg)
+
+```sh
+syntenykit duplicates examples/gallery/copies.tsv --orthogroups examples/gallery/copies.groups.tsv --view heatmap -o figure-24.svg
+```
+
+## 25. Neighbor retention
+
+[<img width="460" alt="Neighbor retention" src="../examples/gallery/figure-25.svg">](../examples/gallery/figure-25.svg)
+
+```sh
+syntenykit duplicates examples/gallery/copies.tsv --orthogroups examples/gallery/copies.groups.tsv --view retention --target North -o figure-25.svg
 ```
 
 

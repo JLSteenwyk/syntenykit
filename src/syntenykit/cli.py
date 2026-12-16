@@ -54,7 +54,9 @@ from .boundary_plots import boundary_map, detail
 from .landscape import Landscape, landscape
 from .benchmark import Benchmark, benchmark
 from .multi import MultiSummary
-from .panel_io import run_manifest
+from .panel_io import run_manifest, read_manifest
+from .duplicates import DuplicateSummary, duplicates, write_duplicates
+from .duplicate_plots import copy_ribbons, copy_comparison, copy_heatmap, retention_plot
 from .io import read_lines, write_output
 from .publication import FigureStyle, export_figure
 from .svg import PALETTE
@@ -83,7 +85,12 @@ def _json(
 
 
 def _data(
-    result: Validation | Comparison | Landscape | MultiSummary | Benchmark,
+    result: Validation
+    | Comparison
+    | Landscape
+    | MultiSummary
+    | Benchmark
+    | DuplicateSummary,
 ) -> dict[str, object]:
     data = asdict(result)
     if isinstance(result, Stats) and result.unknown_blocks:
@@ -276,14 +283,42 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
             seen = True
             yield block
 
-    result: Validation | Comparison | Landscape | MultiSummary | Benchmark
+    result: (
+        Validation
+        | Comparison
+        | Landscape
+        | MultiSummary
+        | Benchmark
+        | DuplicateSummary
+    )
     selected = (
         criteria(args)
-        if args.command not in ("validate", "landscape", "multispecies", "benchmark")
+        if args.command
+        not in ("validate", "landscape", "multispecies", "benchmark", "duplicates")
         else None
     )
     with read_lines(args.path) as lines:
-        if args.command == "benchmark":
+        if args.command == "duplicates":
+            groups = None
+            if args.orthogroups:
+                with read_lines(args.orthogroups) as rows:
+                    groups = read_orthogroups(rows)
+            ref, bed, panels, _ = read_manifest(lines, args.path)
+            data_set = duplicates(
+                ref, bed, panels, groups=groups, flank=args.flank, max_gap=args.max_gap
+            )
+            result = data_set.summary
+            if args.view == "ribbons":
+                staged.write(copy_ribbons(data_set, args.target, args.gene))
+            elif args.view == "comparison":
+                staged.write(copy_comparison(data_set, args.target))
+            elif args.view == "heatmap":
+                staged.write(copy_heatmap(data_set))
+            elif args.view == "retention":
+                staged.write(retention_plot(data_set, args.target))
+            else:
+                write_duplicates(data_set, staged, args.table)
+        elif args.command == "benchmark":
             result, rendered = benchmark(lines, kind=args.kind)
             staged.write(rendered)
         elif args.command == "multispecies":
@@ -360,6 +395,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
                     "plot",
                     "neighborhood",
                     "benchmark",
+                    "duplicates",
                     "multispecies",
                     "landscape",
                     "breakpoints",
@@ -383,7 +419,7 @@ def _execute(args: argparse.Namespace, staged: TextIO) -> None:
         for warning in warnings:
             print(f"{warning.code}: {warning.message}", file=sys.stderr)
         if not artifact and not isinstance(
-            result, (Landscape, MultiSummary, Benchmark)
+            result, (Landscape, MultiSummary, Benchmark, DuplicateSummary)
         ):
             _human(result)
 
